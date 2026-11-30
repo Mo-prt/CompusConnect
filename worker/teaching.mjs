@@ -1,3 +1,4 @@
+import {scheduleNote} from './academic-scope.mjs';
 const inFilter=ids=>'in.('+[...new Set(ids)].join(',')+')';
 const fullName=person=>[person?.first_name,person?.last_name].filter(Boolean).join(' ')||'Non renseigné';
 
@@ -32,7 +33,8 @@ export async function teachingWorkspace(db,user,refs,scope){
     schedule:sessions.map(session=>{
       const module=modules.find(module=>module.id===session.module_id),timetable=current.get(session.timetable_id),program=programs.find(program=>program.uuid===timetable?.program_id),room=rooms.find(room=>room.id===session.classroom_id);
       const person=people.find(person=>person.id===(session.teacher_id||module?.responsible_teacher_id));
-      return {moduleId:session.module_id,program:program?.id||'',semesterId:timetable?.semester_id,day:session.weekday-1,start:session.starts_at.slice(0,5),end:session.ends_at.slice(0,5),sessionDate:session.session_date,title:module?.title||'Module non renseigné',teacher:fullName(person),room:room?[room.name,room.building].filter(Boolean).join(' · '):'Salle non renseignée',type:({lecture:'Cours',course:'Cours',tutorial:'TD',td:'TD',practical:'TP',tp:'TP',workshop:'Atelier'})[session.session_type]||session.session_type};
+      const change=scheduleNote(session.notes);
+      return {sessionId:session.id,changedAt:change.changedAt,changeNote:change.note,moduleId:session.module_id,program:program?.id||'',semesterId:timetable?.semester_id,day:session.weekday-1,start:session.starts_at.slice(0,5),end:session.ends_at.slice(0,5),sessionDate:session.session_date,title:module?.title||'Module non renseigné',teacher:fullName(person),room:room?[room.name,room.building].filter(Boolean).join(' · '):'Salle non renseignée',type:({lecture:'Cours',course:'Cours',tutorial:'TD',td:'TD',practical:'TP',tp:'TP',workshop:'Atelier'})[session.session_type]||session.session_type};
     })
   };
 }

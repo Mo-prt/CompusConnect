@@ -7,7 +7,7 @@ Le cahier des charges fonctionnel et technique FPK est la référence. La maquet
 | Référence | Écrans | Fonctions conservées |
 | --- | --- | --- |
 | **F01 — MVP1** | Inscription, connexion, choix de l’espace, profil | Inscription avec email universitaire `prenom.nom@usms.ac.ma`, mot de passe et filière ; connexion avec email et mot de passe, filière lue depuis le profil ; confirmation email ; rôles Étudiant, Enseignant/Chef de département et Organisateur déjà attribués au compte. Aucun choix de profil ne donne de permissions. |
-| **F02 — MVP1** | Mon département, modules, emploi du temps | Fiche du responsable, coordonnées académiques, modules et objectifs, enseignants, volumes horaires, filière/semestre, consultation hebdomadaire et téléchargement/impression de l’EDT. |
+| **F02 — MVP1** | Mon département, modules, emploi du temps | Fiche du responsable, coordonnées académiques, modules et objectifs, enseignants, volumes horaires, filière/semestre, consultation hebdomadaire, téléchargement PDF direct et impression de l’EDT ; édition pédagogique autorisée et changements signalés. |
 | **F03 — MVP1** | Catalogue, détail, inscriptions et espace organisateur | Filtres catégorie/date/filière, informations de l’événement, inscription/désinscription, contrôle des places, création, modification, annulation et participants. |
 | **F04 — MVP2** | Annonces, documents et réclamations | Communications ciblées des enseignants, supports de cours/TD/TP, téléchargement autorisé, dépôt et suivi d’une réclamation pédagogique ou technique. |
 | **F05 — MVP2** | Actualités et Lost & Found | Vie du campus, annonces d’objets perdus/trouvés avec photo, lieu et contact, filtres de statut et restitution/clôture. |
@@ -131,7 +131,7 @@ Les suggestions actuelles sont calculées par correspondance avec les modules (`
 - Un contributeur rejoint un projet avant de poster. Une ressource de bibliothèque privée ne peut pas être diffusée par son simple identifiant.
 - L’acceptation des demandes Marketplace est transactionnelle et verrouille l’offre : une seule demande peut être acceptée. La clôture conserve les transactions.
 - Aucun centre de notifications ni demande d’accès aux profils n’est exposé. Les rôles restent attribués par l’établissement.
-- La liste des participants se recharge automatiquement toutes les 5 secondes pendant son ouverture, avec un contrôle serveur des droits à chaque lecture, et avec « Actualiser maintenant ». Aucun abonnement Supabase Realtime n’est configuré.
+- La liste des participants utilise un flux SSE pendant son ouverture, avec recherche des changements chaque seconde et contrôles serveur sur chaque instantané. « Actualiser maintenant » reste disponible. Aucun abonnement Supabase Realtime n’est nécessaire.
 - La carte est schématique. Elle ne prétend pas fournir un plan géographique officiel ni une navigation GPS.
 - Aucun paiement, billetterie ou livraison en ligne n’est ajouté.
 

@@ -1,4 +1,5 @@
 import {moroccoParts} from '../time.mjs';
+import {academicSelection,scheduleNote} from '../academic-scope.mjs';
 const uniq=items=>[...new Set(items.filter(Boolean))];
 const inFilter=ids=>'in.('+uniq(ids).join(',')+')';
 const fullName=p=>[p?.first_name,p?.last_name].filter(Boolean).join(' ')||'Non renseigné';
@@ -29,7 +30,7 @@ export async function references(db){
 export async function displayUser(db,authUser,refs){
   const profile=await db.profile(authUser.id);
   if(!profile)return null;
-  const program=refs.programs.find(p=>p.uuid===profile.program_id)||refs.programs.find(p=>p.departmentId===profile.department_id)||refs.programs[0];
+  const program=refs.programs.find(p=>p.uuid===profile.program_id)||(profile.roles.includes('department_head')?refs.programs.find(p=>p.departmentId===profile.department_id):null);
   const roles=profile.roles;
   const role=roles.includes('organizer')||roles.includes('admin')?'organizer':roles.includes('teacher')||roles.includes('department_head')?'teacher':roles.includes('student')?'student':null;
   return {id:profile.id,name:fullName(profile),email:authUser.email||profile.email||'',program:program?.id||'',programId:profile.program_id,departmentId:profile.department_id,semester:program?.semester||'',role,roles,accountStatus:profile.account_status,demo:false};
@@ -61,14 +62,15 @@ export async function loadEvents(db,refs,user){
 }
 
 export async function bootstrap(db,refs,programCode,semesterValue,user){
-  const program=refs.programs.find(p=>p.id===programCode)||refs.programs.find(p=>p.id===user?.program)||refs.programs[0];
+  const {program,programs}=await academicSelection(db,refs,user,programCode);
   const selectedSemester=refs.semesters.find(s=>s.id===semesterValue)||refs.semesters.find(s=>semesterCode(s)===(semesterValue||program?.semester))||refs.semesters[0];
   const eventsPromise=loadEvents(db,refs,user);
-  let modules=[],schedule=[];
+  let modules=[],schedule=[],currentTimetable=null;
   if(program){
     const links=await db.all('program_modules',{program_id:'eq.'+program.uuid,...(selectedSemester?{academic_year:'eq.'+selectedSemester.academic_year}:{})});
     const moduleRows=links.length?await db.all('modules',{id:inFilter(links.map(l=>l.module_id)),...(selectedSemester?{semester_id:'eq.'+selectedSemester.id}:{})}):[];
     const timetable=refs.timetables.find(t=>t.program_id===program.uuid&&t.semester_id===selectedSemester?.id);
+    currentTimetable=timetable?{id:timetable.id,title:timetable.title,version:timetable.version_number,publishedAt:timetable.published_at,hasPublishedPdf:!!timetable.file_id}:null;
     const sessions=timetable?await db.all('timetable_sessions',{timetable_id:'eq.'+timetable.id,order:'weekday.asc,starts_at.asc'}):[];
     const teacherIds=uniq([...moduleRows.map(m=>m.responsible_teacher_id),...sessions.map(s=>s.teacher_id)]);
     const roomIds=uniq(sessions.map(s=>s.classroom_id));
@@ -80,8 +82,9 @@ export async function bootstrap(db,refs,programCode,semesterValue,user){
     schedule=sessions.map(s=>{
       const module=moduleRows.find(m=>m.id===s.module_id),room=rooms.find(r=>r.id===s.classroom_id);
       const label={lecture:'Cours',tutorial:'TD',practical:'TP',workshop:'Atelier',course:'Cours',td:'TD',tp:'TP'}[s.session_type]||s.session_type;
-      return {day:s.weekday-1,start:s.starts_at.slice(0,5),end:s.ends_at.slice(0,5),sessionDate:s.session_date,title:module?.title||'Module non renseigné',teacher:fullName(teachers.find(t=>t.id===(s.teacher_id||module?.responsible_teacher_id))),room:room?[room.name,room.building].filter(Boolean).join(' · '):'Salle non renseignée',type:label,color:s.session_type==='practical'?'blue':'purple'};
+      const change=scheduleNote(s.notes);
+      return {sessionId:s.id,changedAt:change.changedAt,changeNote:change.note,day:s.weekday-1,start:s.starts_at.slice(0,5),end:s.ends_at.slice(0,5),sessionDate:s.session_date,title:module?.title||'Module non renseigné',teacher:fullName(teachers.find(t=>t.id===(s.teacher_id||module?.responsible_teacher_id))),room:room?[room.name,room.building].filter(Boolean).join(' · '):'Salle non renseignée',type:label,color:s.session_type==='practical'?'blue':'purple'};
     });
   }
-  return {user,programs:refs.programs,semesters:refs.semesters.map(s=>({id:s.id,code:semesterCode(s),label:s.name,academicYear:s.academic_year})),program:program?.id||'',semester:semesterCode(selectedSemester),semesterId:selectedSemester?.id||'',academicYear:selectedSemester?.academic_year||'',modules,schedule,events:await eventsPromise,demoEnabled:false};
+  return {user,programs,eventPrograms:refs.programs.map(({id,name})=>({id,name})),timetable:currentTimetable,semesters:refs.semesters.map(s=>({id:s.id,code:semesterCode(s),label:s.name,academicYear:s.academic_year})),program:program?.id||'',semester:semesterCode(selectedSemester),semesterId:selectedSemester?.id||'',academicYear:selectedSemester?.academic_year||'',modules,schedule,events:await eventsPromise,demoEnabled:false};
 }

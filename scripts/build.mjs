@@ -11,7 +11,8 @@ await build({
   format:'esm',
   target:'es2022',
   outfile:'dist/server/index.js',
-  loader:{'.html':'text','.css':'text','.js':'text','.jpg':'binary'},
+  loader:{'.html':'text','.css':'text','.jpg':'binary'},
+  plugins:[{name:'frontend-source',setup(bundle){bundle.onLoad({filter:/\/src\/(app|spaces|experience|theme|academic)\.js$/},async({path})=>({contents:await fs.readFile(path,'utf8'),loader:'text'}))}}],
   legalComments:'none',
   define:{__CAMPUS_EDITOR_SCRIPT__:JSON.stringify(editor.outputFiles[0].text)},
 });

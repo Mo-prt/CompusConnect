@@ -46,6 +46,8 @@ L’éditeur est compilé et servi localement à `/editor.js`, avant `/app.js` ;
 
 `GET /bootstrap?program=<code>&semester=<UUID-ou-S9>` **exige un compte actif** et fournit les références, modules, EDT et événements du socle.
 
+Les `programs` retournés sont limités à la filière du profil étudiant, aux affectations d’un enseignant, au département d’un chef ou au périmètre global d’un administrateur. Un code hors périmètre donne `403`. `eventPrograms` contient uniquement les codes et intitulés publics utiles au catalogue et au ciblage des événements. Un membre du personnel sans affectation académique peut utiliser son espace avec des collections académiques vides ; aucune filière arbitraire ne lui est attribuée. La filière n’est modifiable dans le profil personnel que par un administrateur.
+
 `GET /campus` exige un compte actif. Il fournit uniquement les collections accessibles : `modules`, `announcements`, `documents`, `library`, `complaints`, `news`, `lost`, `spaces`, `resources`, `locations`, `listings`, `categories`, `transactions`, `recommendations`. Les modules comportent `writable`, les espaces `joined` et `memberCount`.
 
 `teaching` est `null` pour un compte sans rôle pédagogique. Pour un enseignant, chef de département ou administrateur, il contient `programs`, `semesters`, `modules` et `schedule`, limités aux affectations et au périmètre autorisés. Les séances proviennent uniquement des EDT courants ; les cours d’un enseignant explicitement différent sont exclus de l’EDT personnel, et le chef voit les séances de son département.
@@ -53,6 +55,21 @@ L’éditeur est compilé et servi localement à `/editor.js`, avant `/app.js` ;
 `newsCategories` indique si la colonne facultative de catégorie existe dans `news_posts`. Cette capacité est aussi renvoyée par `/public`. Avec le schéma initial, les actualités peuvent être publiées sans cette colonne et sont classées « Vie du campus ». Le formulaire et les filtres proposent seulement cette catégorie ; une requête ancienne visant une autre catégorie reçoit `409` avant toute insertion.
 
 `unavailable` identifie les tables absentes lors d’un déploiement incomplet. Une erreur de transport ou de permissions n’est pas convertie silencieusement en collection vide. Appliquer les migrations avant la recette complète.
+
+## Gestion pédagogique et PDF — F02
+
+| Méthode et chemin | Comportement |
+| --- | --- |
+| `GET /academic/manage` | Données de gestion du personnel, limitées à son périmètre. Aucun accès étudiant ou organisateur sans rôle pédagogique. |
+| `PATCH /academic/departments/:id` | Nom, présentation, email et bureau ; chef du département concerné ou administrateur. |
+| `PATCH /academic/heads/:id` | Permanences et orientations pédagogiques d’une fiche existante ; chef du département concerné ou administrateur. Ne modifie ni identité ni rôle. |
+| `PATCH /academic/modules/:id` | Intitulé, présentation, objectifs et heures hebdomadaires ; responsable autorisé, chef compétent ou administrateur. La réaffectation de l’enseignant exige le chef ou l’administrateur. Un module partagé entre départements exige un administrateur pour les modifications d’un chef. |
+| `PATCH /academic/sessions/:id` | Jour, horaires, salle, type, date précise facultative et note. Enseignant de la séance, responsable suppléant, chef compétent ou administrateur. Réaffectation de l’enseignant réservée au chef/administrateur. |
+| `GET /academic/timetable.pdf?program=CODE&semester=UUID&week=AAAA-MM-JJ` | PDF privé de la semaine, calculé à partir de l’EDT courant. Vérifie la filière ; `404` si aucun EDT courant. |
+| `GET /academic/timetable-file?program=CODE&semester=UUID` | Fichier PDF original attaché à l’EDT courant (`timetables.file_id`), si présent. Vérifie le périmètre et le type PDF, sans rendre le stockage public. |
+| `GET /academic/timetable.pdf?view=teaching&program=all&semester=all&week=AAAA-MM-JJ` | PDF du planning personnel enseignant ou du département du chef. Les filtres restent limités aux affectations. |
+
+La modification d’une séance conserve ses valeurs précédentes et une date serveur dans `timetable_sessions.notes`, avec le préfixe interne `CAMPUS_SCHEDULE_CHANGE_V1`. Le texte de note historique est conservé ; le planning étudiant reçoit `changedAt` et `changeNote` sans afficher le format interne. Aucun ajout de colonne n’est nécessaire. La mise à jour de la séance et de son indication de changement utilise une seule écriture de ligne. Le PDF est généré par le serveur avec `pdf-lib`, sans dépendance à une fenêtre d’impression ni à un fichier d’exemple. Il ne prétend pas être un document administratif signé.
 
 ## Pédagogie, ressources et fichiers — F02, F04, F06
 
@@ -89,10 +106,11 @@ Une réclamation pédagogique avec module est affectée au responsable du module
 | `POST /events/:id/register` | Inscription étudiant ; vérifie date, filière, statut, doublon et capacité sous verrou. |
 | `DELETE /events/:id/register` | Désinscription conservant la ligne d’historique. |
 | `GET /events/:id/participants` | Organisateur propriétaire ou administrateur seulement. |
+| `GET /events/:id/participants/stream` | Flux SSE privé ; propriétaire ou administrateur, autorisation revérifiée sur chaque instantané. |
 
 Les dates/heures de formulaire suivent `Africa/Casablanca`. `capacity:null` signifie absence de limite. `programs:[]` ouvre l’événement à toutes les filières.
 
-L’interface relit les participants toutes les 5 secondes pendant l’ouverture de leur fenêtre. Chaque requête revérifie la session, les rôles et la propriété de l’événement. Les réponses restent sans cache ; aucune clé Supabase ni aucun jeton ne sont transmis au JavaScript. Voir [les espaces du personnel](ESPACES_PERSONNELS.md).
+L’interface reçoit les événements SSE `participants`, `access-revoked` et `unavailable`. Le serveur recherche les changements toutes les secondes, puis ferme régulièrement le flux pour limiter les sous-requêtes Worker ; `EventSource` se reconnecte automatiquement. Il s’agit d’une détection périodique côté serveur, et non d’un abonnement à la publication Realtime de PostgreSQL. Les instantanés revérifient session, statut du compte, rôles et propriété. Le flux est fermé quand l’onglet est masqué ou la fenêtre fermée. Sans `EventSource`, un repli par lectures toutes les secondes reste disponible. Les réponses restent sans cache ; aucun secret ni jeton n’est transmis au JavaScript. Voir [les espaces du personnel](ESPACES_PERSONNELS.md).
 
 ## Communauté et services — F05, F06, F08
 

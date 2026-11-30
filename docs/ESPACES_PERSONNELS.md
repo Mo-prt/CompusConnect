@@ -7,6 +7,7 @@ Les espaces utilisent les comptes Supabase Auth, les profils et les rôles exist
 - `#teaching` : tableau de bord des enseignements, publications et réclamations à traiter.
 - `#teaching-modules` : modules affectés, filtres par filière et semestre, publication d’une annonce ou d’un document dans un module autorisé.
 - `#teaching-schedule` : séances des emplois du temps courants, navigation par semaine, filtres et impression.
+- `#academic-admin` : gestion des modules et séances autorisés. Le chef compétent peut aussi modifier les coordonnées du département, les permanences et orientations de sa fiche, et les affectations des enseignants actifs de son département.
 - Annonces : publication ciblée sur les filières du module.
 - Documents : téléversement et publication de cours, TD, TP et autres supports autorisés ; fichiers PDF ou images, 10 Mo maximum.
 - Réclamations : consultation, échanges et traitement des dossiers dont le personnel est responsable. Les réclamations pédagogiques avec module sont affectées à son responsable actif et autorisé ; le chef compétent voit aussi celles de son département.
@@ -24,7 +25,11 @@ Le format enseignant fourni par l’équipe est **initiale.nom@usms.ma**, par ex
 - Publication d’actualités de vie étudiante, visibles sur les pages publiques.
 - Accès aux annonces communautaires Lost & Found ; les actions de clôture restent celles de l’auteur ou de l’administrateur.
 
-La liste des participants s’actualise automatiquement **toutes les 5 secondes**, et propose aussi **Actualiser maintenant**. La lecture passe par l’API sécurisée existante et utilise les dernières inscriptions enregistrées. Les requêtes sont suspendues lorsque l’onglet est masqué et arrêtées à la fermeture de la fenêtre ou lors d’un refus d’accès. Il s’agit d’un suivi automatique par lectures périodiques ; aucun abonnement Supabase Realtime n’est activé par ce changement.
+La liste des participants reçoit un **flux serveur SSE**, avec détection des changements chaque seconde et bouton **Actualiser maintenant**. L’identité, les rôles, le statut actif et la propriété de l’événement sont revérifiés. Les flux sont suspendus lorsque l’onglet est masqué et arrêtés à la fermeture de la fenêtre ou lors d’un refus d’accès. Les connexions courtes se renouvellent automatiquement ; aucun abonnement Supabase Realtime n’est nécessaire.
+
+Le formulaire d’événement regroupe les réglages complémentaires dans **Options avancées**. Les valeurs d’un événement existant restent conservées lors de sa modification.
+
+Les écrans EDT étudiant et enseignant disposent d’un téléchargement PDF direct de la semaine sélectionnée, en plus de l’impression. Les modifications de salle ou d’horaire portent une indication datée. Les changements se font sur les données déjà présentes ; la création initiale des filières, semestres et EDT courants reste une opération de configuration.
 
 ## Activer les comptes dans Supabase
 
@@ -52,6 +57,8 @@ order by p.email;
 ```
 
 Les migrations déjà présentes restent nécessaires au socle du projet. **Cette configuration ne demande aucune nouvelle migration**, aucun nouveau secret et aucun changement des mots de passe existants.
+
+Pour les enseignants ajoutés directement dans Supabase, le site relit leurs rôles et leurs affectations sans configuration individuelle dans le code : compte dans **Supabase Auth**, profil `active`, relation `user_roles` vers `teacher`, puis `modules.responsible_teacher_id` et/ou `timetable_sessions.teacher_id` vers le même User UID. Les relations `program_modules` et les EDT courants déterminent les filières et séances accessibles. Leur mot de passe Supabase Auth reste inchangé. Un rôle enseignant sans module donne un espace actif mais vide ; le format d’email ou une simple ligne dans `profiles` ne remplace pas un compte Auth ni une attribution de rôle.
 
 ## Recette
 

@@ -14,7 +14,7 @@ function spaceLabel(role=spaceRole()){
 function spaceDenied(label){return heading('Espace '+label)+empty('Cet espace est réservé aux profils autorisés','Les autorisations sont attribuées par l’établissement.','shield','<a class="btn secondary" href="#choose-profile">Voir mes espaces</a>')}
 function spaceMenu(){
   if(spaceRole()==='organizer')return [['organizer','briefcase','Mes événements'],['events','ticket','Catalogue des événements'],['news','home','Actualités'],['lost','search','Annonces communautaires']];
-  if(spaceRole()==='teacher')return [['teaching','home','Tableau de bord'],['department','building','Mon département'],['teaching-modules','book',state.user.roles.includes('department_head')?'Modules du département':'Mes modules'],['teaching-schedule','calendar','Emploi du temps'],['announcements','mail','Annonces pédagogiques'],['documents','file','Documents de cours'],['complaints','help','Réclamations à traiter'],['events','ticket','Événements']];
+  if(spaceRole()==='teacher')return [['academic-admin','edit','Gestion pédagogique'],['teaching','home','Tableau de bord'],['department','building','Mon département'],['teaching-modules','book',state.user.roles.includes('department_head')?'Modules du département':'Mes modules'],['teaching-schedule','calendar','Emploi du temps'],['announcements','mail','Annonces pédagogiques'],['documents','file','Documents de cours'],['complaints','help','Réclamations à traiter'],['events','ticket','Événements']];
   return [...campusNav,...(hasRole('student')?[['registrations','check','Mes inscriptions']]:[])];
 }
 function teachingRows(){
@@ -49,9 +49,9 @@ function teachingSchedule(){
   if(!roleAllowed('teacher'))return spaceDenied('enseignant');
   const data=teachingRows(),start=monday(),end=new Date(start);end.setDate(end.getDate()+6);
   const startKey=start.toISOString().slice(0,10),endKey=end.toISOString().slice(0,10),sessions=data.schedule.filter(s=>!s.sessionDate||s.sessionDate>=startKey&&s.sessionDate<=endKey);
-  return heading('Emploi du temps enseignant','Séances courantes correspondant à vos affectations.',action('print',icon('download')+' Imprimer','btn secondary'))+teachingFilters()+
+  return heading('Emploi du temps enseignant','Séances courantes correspondant à vos affectations.',timetableDownload(true))+teachingFilters()+
     `<div class="staff-week week-controls">${action('prev-week','← Semaine précédente','btn secondary small')}<strong>${fmtDate(startKey)} – ${fmtDate(endKey)}</strong>${action('next-week','Semaine suivante →','btn secondary small')}${action('this-week','Cette semaine','text-btn')}</div>`+
-    (sessions.length?`<div class="panel table-wrap"><table class="organizer-table"><thead><tr><th>Jour</th><th>Horaire</th><th>Module</th><th>Filière</th><th>Lieu</th><th>Enseignant</th></tr></thead><tbody>${sessions.map(s=>`<tr><td>${['Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi','Dimanche'][s.day]}${s.sessionDate?`<small>${fmtDate(s.sessionDate)}</small>`:''}</td><td>${esc(s.start)} – ${esc(s.end)}</td><td><strong>${esc(s.title)}</strong><small>${esc(s.type)}</small></td><td>${esc(s.program)}</td><td>${esc(s.room)}</td><td>${esc(s.teacher)}</td></tr>`).join('')}</tbody></table></div>`:empty('Aucune séance pour cette semaine','Les séances apparaissent après leur affectation dans l’emploi du temps courant.','calendar'));
+    (sessions.length?`<div class="panel table-wrap"><table class="organizer-table"><thead><tr><th>Jour</th><th>Horaire</th><th>Module</th><th>Filière</th><th>Lieu</th><th>Enseignant</th></tr></thead><tbody>${sessions.map(s=>`<tr><td>${['Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi','Dimanche'][s.day]}${s.sessionDate?`<small>${fmtDate(s.sessionDate)}</small>`:''}</td><td>${esc(s.start)} – ${esc(s.end)}</td><td><strong>${esc(s.title)}</strong><small>${esc(s.type)}</small></td><td>${esc(s.program)}</td><td>${esc(s.room)}${scheduleChangeBadge(s)}</td><td>${esc(s.teacher)}</td></tr>`).join('')}</tbody></table></div>`:empty('Aucune séance pour cette semaine','Les séances apparaissent après leur affectation dans l’emploi du temps courant.','calendar'));
 }
 function organizerWorkspace(){
   if(!roleAllowed('organizer'))return spaceDenied('organisateur');
@@ -62,8 +62,8 @@ function organizerWorkspace(){
     (rows.length?`<div class="panel table-wrap"><table class="organizer-table"><thead><tr><th>Événement</th><th>Date et lieu</th><th>Inscriptions</th><th>Statut</th><th>Actions</th></tr></thead><tbody>${rows.map(e=>`<tr><td><strong>${esc(e.title)}</strong><small>${esc(e.category)}</small></td><td>${fmtDate(e.date)} · ${esc(e.time)}<small>${esc(e.location)}</small></td><td>${esc(e.registered)} / ${e.capacity==null?'Sans limite':esc(e.capacity)}</td><td>${badge(({published:'Publié',draft:'Brouillon',cancelled:'Annulé',completed:'Terminé'})[e.status]||e.status,e.status==='published'?'green':e.status==='cancelled'?'red':'')}</td><td><div class="row-actions">${action('detail','Consulter','text-btn',`data-id="${esc(e.id)}"`)}${action('participants','Participants','btn secondary small',`data-id="${esc(e.id)}"`)}${['published','draft'].includes(e.status)?action('edit-event','Modifier','btn secondary small',`data-id="${esc(e.id)}"`)+action('cancel-event','Annuler','btn danger small',`data-id="${esc(e.id)}"`):''}</div></td></tr>`).join('')}</tbody></table></div>`:empty('Aucun événement pour cette sélection','Créez un événement ou modifiez les filtres pour retrouver vos publications.','ticket',action('create-event','Créer un événement','btn')));
 }
 
-let participantTimer=null,participantSequence=0,participantRefresh=null;
-function stopParticipantWatch(){clearTimeout(participantTimer);participantTimer=null;participantRefresh=null;participantSequence++}
+let participantTimer=null,participantSequence=0,participantRefresh=null,participantSource=null,participantResume=null;
+function stopParticipantWatch(){participantResume=null;participantSource?.close();participantSource=null;clearTimeout(participantTimer);participantTimer=null;participantRefresh=null;participantSequence++}
 function participantsContent(rows){return rows.length?`<div class="table-wrap"><table class="organizer-table"><thead><tr><th>Étudiant</th><th>Email universitaire</th><th>Filière</th><th>Inscription</th></tr></thead><tbody>${rows.map(person=>`<tr><td>${esc(person.name)}</td><td>${esc(person.email)}</td><td>${esc(person.program)}</td><td>${shortDate(person.created_at)}</td></tr>`).join('')}</tbody></table></div>`:empty('Aucun étudiant inscrit','Les inscriptions apparaîtront ici automatiquement.','users')}
 async function liveParticipants(id){
   stopParticipantWatch();const requestSequence=participantSequence,actor=state.user?.id,event=state.data?.events.find(event=>event.id===id);
@@ -73,9 +73,9 @@ async function liveParticipants(id){
     if(requestSequence!==participantSequence||state.user?.id!==actor)return;
     if(!Array.isArray(data.participants))throw new Error('La liste des participants est momentanément indisponible.');
     event.registered=data.participants.length;
-    modal(`<div class="modal-content"><div class="eyebrow">SUIVI DES INSCRIPTIONS</div><h2 id="modal-title">Participants · ${esc(event.title)}</h2><p class="description">Actualisation automatique toutes les 5 secondes pendant l’ouverture de cette fenêtre.</p><div class="counter-label" id="participants-count">${data.participants.length} inscription(s) active(s) · ${event.capacity==null?'Sans limite de places':esc(event.capacity)+' places'}</div><div id="participants-live">${participantsContent(data.participants)}</div><p id="participants-status" class="subtle" role="status" aria-live="polite">Liste à jour.</p><div class="detail-footer">${action('refresh-participants','Actualiser maintenant','btn secondary',`data-id="${esc(id)}"`)}</div></div>`,true);
+    modal(`<div class="modal-content"><div class="eyebrow">SUIVI DES INSCRIPTIONS</div><h2 id="modal-title">Participants · ${esc(event.title)}</h2><p class="description">Suivi en direct des inscriptions pendant l’ouverture de cette fenêtre.</p><div class="counter-label" id="participants-count">${data.participants.length} inscription(s) active(s) · ${event.capacity==null?'Sans limite de places':esc(event.capacity)+' places'}</div><div id="participants-live">${participantsContent(data.participants)}</div><p id="participants-status" class="subtle" role="status" aria-live="polite">Liste à jour.</p><div class="detail-footer">${action('refresh-participants','Actualiser maintenant','btn secondary',`data-id="${esc(id)}"`)}</div></div>`,true);
     const sequence=participantSequence;let refreshing=false;
-    const schedule=()=>{participantTimer=setTimeout(update,5000)};
+    const schedule=()=>{participantTimer=setTimeout(update,1000)};
     async function update(){
       if(sequence!==participantSequence||state.user?.id!==actor||!document.getElementById('participants-live'))return;
       if(document.hidden){schedule();return}
@@ -92,9 +92,31 @@ async function liveParticipants(id){
         if([401,403,404].includes(error.status)){document.getElementById('participants-live').innerHTML=notice('L’accès à cette liste a été interrompu. Reconnectez-vous ou vérifiez vos autorisations.','error');document.getElementById('participants-count').textContent='';document.getElementById('participants-status').textContent='Actualisation arrêtée.';stopParticipantWatch();return}
         document.getElementById('participants-status').textContent='Actualisation momentanément indisponible. Nouvelle tentative dans quelques secondes.';
       }finally{refreshing=false}
-      if(sequence===participantSequence)schedule();
+      if(sequence===participantSequence&&!participantSource)schedule();
     }
     participantRefresh=()=>{clearTimeout(participantTimer);return update()};
-    schedule();
+    function connectSource(){
+      if(document.hidden||participantSource||sequence!==participantSequence)return;
+      clearTimeout(participantTimer);participantTimer=null;
+      participantSource=new window.EventSource('/api/events/'+encodeURIComponent(id)+'/participants/stream');
+      participantSource.addEventListener('participants',message=>{
+        if(sequence!==participantSequence||state.user?.id!==actor)return;
+        try{const result=JSON.parse(message.data);if(!Array.isArray(result.participants))return;
+          document.getElementById('participants-live').innerHTML=participantsContent(result.participants);
+          document.getElementById('participants-count').textContent=result.participants.length+' inscription(s) active(s) · '+(event.capacity==null?'Sans limite de places':event.capacity+' places');
+          document.getElementById('participants-status').textContent='En direct · Liste à jour.';event.registered=result.participants.length;
+        }catch{}
+      });
+      participantSource.addEventListener('access-revoked',()=>{if(sequence!==participantSequence)return;document.getElementById('participants-live').innerHTML=notice('L’accès à cette liste a été interrompu.','error');document.getElementById('participants-count').textContent='';document.getElementById('participants-status').textContent='Suivi arrêté.';stopParticipantWatch()});
+      participantSource.addEventListener('unavailable',()=>{if(sequence===participantSequence)document.getElementById('participants-status').textContent='Reconnexion du suivi en cours…'});
+      participantSource.onerror=()=>{if(sequence===participantSequence)document.getElementById('participants-status').textContent='Reconnexion du suivi en cours…'};
+    }
+    participantResume=()=>{if(typeof window.EventSource==='function')connectSource();return update()};
+    if(typeof window.EventSource==='function')connectSource();else schedule();
   }catch(error){if(requestSequence===participantSequence)toast(error.message)}
 }
+
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){participantSource?.close();participantSource=null;return}
+  const resume=participantResume;if(resume)resume();
+});

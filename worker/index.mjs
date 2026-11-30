@@ -10,6 +10,8 @@ import themeStyles from '../src/theme.css';
 import spacesScript from '../src/spaces.js';
 import spacesStyles from '../src/spaces.css';
 import editorStyles from '../src/editor.css';
+import academicScript from '../src/academic.js';
+import academicStyles from '../src/academic.css';
 const editorScript=__CAMPUS_EDITOR_SCRIPT__;
 
 export default {
@@ -18,8 +20,8 @@ export default {
     if(path.startsWith('/api/')) return handleApi(request,env);
     if(path==='/assets/fpk-campus.jpg')return new Response(campusPhoto,{headers:{'Content-Type':'image/jpeg','Cache-Control':'public, max-age=86400','X-Content-Type-Options':'nosniff'}});
     if(path.startsWith('/assets/'))return new Response('Ressource introuvable.',{status:404,headers:{'Content-Type':'text/plain; charset=utf-8'}});
-    const type=['/app.js','/experience.js','/theme.js','/spaces.js','/editor.js'].includes(path)?'application/javascript':path==='/style.css'?'text/css':'text/html';
-    return new Response(path==='/editor.js'?editorScript:path==='/spaces.js'?spacesScript:path==='/theme.js'?themeScript:path==='/experience.js'?experience:path==='/app.js'?js:path==='/style.css'?css+'\n'+theme+'\n'+themeStyles+'\n'+spacesStyles+'\n'+editorStyles:html,{headers:{
+    const type=['/app.js','/experience.js','/theme.js','/spaces.js','/editor.js','/academic.js'].includes(path)?'application/javascript':path==='/style.css'?'text/css':'text/html';
+    return new Response(path==='/academic.js'?academicScript:path==='/editor.js'?editorScript:path==='/spaces.js'?spacesScript:path==='/theme.js'?themeScript:path==='/experience.js'?experience:path==='/app.js'?js:path==='/style.css'?css+'\n'+theme+'\n'+themeStyles+'\n'+spacesStyles+'\n'+editorStyles+'\n'+academicStyles:html,{headers:{
       'Content-Type':type+'; charset=utf-8',
       'X-Content-Type-Options':'nosniff',
       'Referrer-Policy':'strict-origin-when-cross-origin',

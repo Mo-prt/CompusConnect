@@ -58,6 +58,13 @@ test('event descriptions render formatting, reopen in the editor, and export rea
   const ics=vm.runInContext('calendar',ctx);assert.match(ics,/DESCRIPTION:Un programme ouvert aux étudiants\./);assert.doesNotMatch(ics,/CCRT1|<strong>/);
 });
 
+test('compact event forms preserve existing advanced values inside a closed section',async()=>{
+  const {ctx,get}=await context();vm.runInContext("state.user={id:'organizer-id',name:'Organisateur',roles:['organizer']};state.data.events[0].status='draft';state.data.events[0].endDate='2030-11-21';eventForm('event-id')",ctx);
+  const html=get('modal-root').innerHTML,advanced=html.slice(html.indexOf('<details'),html.indexOf('</details>'));
+  assert.match(html,/<details class="event-advanced">/);assert.ok(html.indexOf('data-rich-name="description"')<html.indexOf('<details'));
+  assert.match(advanced,/value="draft" selected/);assert.match(advanced,/name="endDate" value="2030-11-21"/);assert.match(advanced,/value="DEMO-SIIA" selected/);assert.match(advanced,/name="capacity"/);
+});
+
 
 test('email confirmation callback removes URL tokens and asks for password sign-in',async()=>{
   const {get,location}=await context('#access_token=opaque-test-token&refresh_token=opaque-refresh');

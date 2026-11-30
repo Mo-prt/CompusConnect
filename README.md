@@ -8,7 +8,11 @@ Les contrats et droits des routes sont décrits dans [la documentation API](docs
 
 Le **mode sombre** anthracite et or est actif par défaut sur toutes les pages. Le bouton soleil/lune permet de revenir au mode clair. Le choix est mémorisé dans le navigateur, appliqué dès le chargement et synchronisé entre les onglets, sans recharger les formulaires. Aucune configuration Supabase supplémentaire n’est nécessaire.
 
-Les espaces **Enseignant / Chef de département** et **Organisateur** ont leurs tableaux de bord et menus. L’enseignant suit ses affectations et publications ; l’organisateur gère ses événements, leurs participants et les actualités. Voir [la configuration des comptes et la recette](docs/ESPACES_PERSONNELS.md). Les participants sont actualisés automatiquement toutes les 5 secondes pendant l’ouverture de leur liste.
+Les espaces **Enseignant / Chef de département** et **Organisateur** ont leurs tableaux de bord et menus. L’enseignant suit ses affectations et publications ; l’organisateur gère ses événements, leurs participants et les actualités. Voir [la configuration des comptes et la recette](docs/ESPACES_PERSONNELS.md). La liste des participants dispose d’un suivi en direct pendant son ouverture.
+
+Le MVP1 comporte désormais une **Gestion pédagogique** dans l’espace enseignant : modification des modules et séances autorisés, coordonnées du département et fiche du chef pour le chef compétent ou l’administrateur. Les changements de salle et d’horaire sont datés et signalés dans l’EDT. Le bouton **Télécharger PDF** produit directement le document de la semaine affichée. Les filières académiques sont contrôlées côté serveur ; un étudiant ne peut ni lire une autre filière ni changer lui-même son affectation dans son profil.
+
+Le formulaire d’événement affiche d’abord le titre, la date, les horaires, le lieu et la description. Les places, la catégorie, le statut, la date de fin et les filières restent disponibles dans **Options avancées**. Les participants sont suivis par un flux **SSE**, avec recherche des changements chaque seconde et reconnexion automatique. Aucune configuration Supabase Realtime ni nouvelle migration SQL n’est nécessaire.
 
 L’option **Mot de passe oublié ?** utilise les emails de Supabase Auth. Ajouter les URL de retour dans **Authentication → URL Configuration** avant les essais : [configuration et test de la récupération](docs/RECUPERATION_MOT_DE_PASSE.md). Aucune migration SQL supplémentaire n’est nécessaire pour cette option.
 

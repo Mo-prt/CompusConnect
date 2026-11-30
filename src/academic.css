@@ -1,0 +1,11 @@
+.academic-panel{padding:24px;margin:0 0 24px}
+.academic-panel>.section-heading{margin-top:0}
+.academic-panel p{font-size:14px;white-space:pre-wrap}
+.academic-section{margin-top:30px}
+.academic-download{display:flex;gap:10px;flex-wrap:wrap}
+.schedule-changed{display:inline-block;margin-top:7px;border:1px solid var(--primary);background:var(--gold-soft);color:var(--primary);padding:3px 7px;border-radius:5px;font-size:11px;line-height:1.4;font-weight:600}
+.event-advanced{grid-column:1/-1;border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:14px 16px;margin-top:2px}
+.event-advanced>summary{cursor:pointer;font-size:14px;font-weight:600;color:var(--primary);padding:3px 0}
+.event-advanced>.form-grid{margin-top:18px}
+.event-advanced .form-note{margin-bottom:0}
+@media(max-width:600px){.academic-panel{padding:20px}.academic-panel .section-heading{align-items:flex-start;flex-direction:column}.academic-download .btn{font-size:12px;padding:10px 13px}}

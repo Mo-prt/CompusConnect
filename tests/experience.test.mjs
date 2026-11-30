@@ -5,6 +5,7 @@ import fs from 'node:fs/promises';
 import {editorScript} from './helpers/editor-script.mjs';
 import {encodeFormattedText} from '../shared/formatted-text.mjs';
 
+const academic=await fs.readFile(new URL('../src/academic.js',import.meta.url),'utf8');
 const spaces=await fs.readFile(new URL('../src/spaces.js',import.meta.url),'utf8');
 const core=await fs.readFile(new URL('../src/app.js',import.meta.url),'utf8'),experience=await fs.readFile(new URL('../src/experience.js',import.meta.url),'utf8'),theme=await fs.readFile(new URL('../src/theme.js',import.meta.url),'utf8');
 const user={id:'student-id',name:'Amine Test',role:'student',roles:['student'],program:'SIIA',semester:'S9'};
@@ -31,7 +32,7 @@ async function context({signedIn=true,offline=false,recoveryValid=false,password
     if(url.endsWith('/auth/login'))return Response.json({user:account});
     return Response.json({ok:true});
   }});
-  vm.runInContext(editorScript,ctx);vm.runInContext(theme,ctx);vm.runInContext(core,ctx);vm.runInContext(spaces,ctx);vm.runInContext(experience,ctx);await new Promise(resolve=>setTimeout(resolve,50));return{ctx,get,calls,handlers,location,root};
+  vm.runInContext(editorScript,ctx);vm.runInContext(theme,ctx);vm.runInContext(core,ctx);vm.runInContext(spaces,ctx);vm.runInContext(academic,ctx);vm.runInContext(experience,ctx);await new Promise(resolve=>setTimeout(resolve,50));return{ctx,get,calls,handlers,location,root};
 }
 
 test('public, account and academic screens share the theme without rerendering a form or calling the API',async()=>{
@@ -244,13 +245,41 @@ test('an organizer sees only manageable events and multi-role switching survives
 test('participants refresh automatically, pause in a hidden tab, and stop on closure or revoked access',async()=>{
   const account={...user,id:'organizer-id',role:'organizer',roles:['organizer']};
   const {ctx,get,calls}=await context({account,eventRows:[ownedEvent],hash:'#organizer'}),pending=new Set();
-  ctx.setTimeout=(fn,ms)=>{assert.equal(ms,5000);pending.add(fn);return fn};ctx.clearTimeout=fn=>pending.delete(fn);
+  ctx.setTimeout=(fn,ms)=>{assert.equal(ms,1000);pending.add(fn);return fn};ctx.clearTimeout=fn=>pending.delete(fn);
   let count=0,revoked=false;ctx.fetch=async(url,options)=>{calls.push({url,options});if(revoked)return Response.json({error:'Accès refusé'},{status:403});return Response.json({participants:Array.from({length:++count},(_,i)=>({name:'Étudiant '+i,email:'prenom.nom@usms.ac.ma',program:'SIIA',created_at:'2026-11-20'}))})};
   const tick=async()=>{const fn=[...pending][0];assert.ok(fn);pending.delete(fn);await fn()};
-  await vm.runInContext("participants('event-owned')",ctx);assert.match(get('modal-root').innerHTML,/5 secondes/);assert.equal(count,1);
+  await vm.runInContext("participants('event-owned')",ctx);assert.match(get('modal-root').innerHTML,/Suivi en direct/);assert.equal(count,1);
   await tick();assert.equal(count,2);assert.match(get('participants-count').textContent,/2 inscription/);
   ctx.document.hidden=true;await tick();assert.equal(count,2);ctx.document.hidden=false;
   await vm.runInContext("onAction('refresh-participants',{dataset:{id:'event-owned'}})",ctx);assert.equal(count,3);assert.equal(pending.size,1);
   revoked=true;await tick();assert.match(get('participants-live').innerHTML,/interrompu/);assert.equal(pending.size,0);
   revoked=false;await vm.runInContext("participants('event-owned')",ctx);assert.equal(pending.size,1);vm.runInContext('closeModal()',ctx);assert.equal(pending.size,0);
+});
+
+test('live participant updates use a credential-free stream and close on hidden tabs, role revocation and modal closure',async()=>{
+  const account={...user,id:'organizer-id',role:'organizer',roles:['organizer']};
+  const {ctx,get,handlers}=await context({account,eventRows:[ownedEvent],hash:'#organizer'}),sources=[];
+  class Source{
+    constructor(url){this.url=url;this.events=new Map();sources.push(this)}
+    addEventListener(name,callback){this.events.set(name,callback)}
+    close(){this.closed=true}
+    emit(name,value){this.events.get(name)?.({data:JSON.stringify(value)})}
+  }
+  ctx.window.EventSource=Source;ctx.fetch=async()=>Response.json({participants:[]});
+  await vm.runInContext("participants('event-owned')",ctx);assert.equal(sources.length,1);assert.equal(sources[0].url,'/api/events/event-owned/participants/stream');
+  sources[0].emit('participants',{participants:[{name:'<img src=x onerror=alert(1)>',email:'student@example.test',program:'SIIA',created_at:'2026-11-30'}]});
+  assert.match(get('participants-count').textContent,/1 inscription/);assert.match(get('participants-live').innerHTML,/&lt;img/);assert.doesNotMatch(get('participants-live').innerHTML,/<img/);
+  const visibility=handlers.find(h=>h.name==='visibilitychange').fn;ctx.document.hidden=true;visibility();assert.ok(sources[0].closed);
+  ctx.document.hidden=false;visibility();await new Promise(resolve=>setTimeout(resolve,20));assert.equal(sources.length,2);
+  sources[1].emit('access-revoked',{});assert.ok(sources[1].closed);assert.match(get('participants-status').textContent,/arrêté/);
+  await vm.runInContext("participants('event-owned')",ctx);vm.runInContext('closeModal()',ctx);assert.ok(sources[2].closed);
+});
+
+test('academic management forms preserve scope and timetable screens expose direct PDFs and change markers',async()=>{
+  const account={...user,id:'head',role:'teacher',roles:['department_head']},member=await context({account,hash:'#teaching'}),{ctx,get}=member;
+  vm.runInContext(`state.academicActor='head';state.academicData={departments:[{id:'dept',name:'Informatique',description:'Présentation',email:'dept@example.test',office_location:'B12'}],heads:[{id:'head-record',department_id:'dept',name:'Chef Test',office_hours:'Lundi',academic_guidance:'Objectifs'}],modules:[{id:'module',title:'Module de test',code:'M1',programs:['SIIA'],weekly_hours:4,description:'Présentation',objectives:'Objectifs',canAssign:true}],teachers:[{id:'teacher',name:'Professeur'}],rooms:[{id:'room',name:'Salle B12'}],programs:[],semesters:[],timetables:[{id:'tt',program:'SIIA'}],sessions:[{id:'session',timetable_id:'tt',module_id:'module',weekday:1,starts_at:'09:00:00',ends_at:'11:00:00',classroom_id:'room',session_type:'lecture',canAssign:true}]};state.page='academic-admin';render()`,ctx);
+  assert.match(get('app').innerHTML,/Coordonnées du département/);assert.match(get('app').innerHTML,/data-kind="sessions"/);
+  vm.runInContext("academicForm('sessions','session')",ctx);assert.match(get('modal-root').innerHTML,/id="academic-form"/);assert.match(get('modal-root').innerHTML,/name="starts_at"/);assert.match(get('modal-root').innerHTML,/name="teacher_id"/);
+  vm.runInContext("state.data.schedule=[{day:0,start:'09:00',end:'11:00',title:'Module',type:'Cours',teacher:'Professeur',room:'Salle B12',color:'purple',changedAt:'2026-11-30T08:00:00Z',changeNote:'Changement de salle'}];state.page='schedule';render()",ctx);
+  assert.match(get('app').innerHTML,/\/api\/academic\/timetable\.pdf\?/);assert.match(get('app').innerHTML,/Mis à jour le/);
 });

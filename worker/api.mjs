@@ -7,6 +7,8 @@ import {handleCampus} from './campus.mjs';
 import {handlePublic} from './public.mjs';
 import {handleRecovery} from './recovery.mjs';
 import {validateFormattedText} from '../shared/formatted-text.mjs';
+import {handleAcademic} from './academic.mjs';
+import {participantSnapshot,participantsStream} from './participants.mjs';
 export {ApiError} from './errors.mjs';
 const must=(condition,message,status=400)=>{if(!condition)throw new ApiError(message,status)};
 const text=(value,max=200)=>typeof value==='string'?value.trim().slice(0,max):'';
@@ -14,7 +16,6 @@ const uuid=value=>typeof value==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}
 const firstAndLast=name=>{const parts=name.split(/\s+/);return [parts.shift()||'',parts.join(' ')||parts[0]||'']};
 const can=(user,role)=>user&&(user.roles.includes(role)||user.roles.includes('admin'));
 const safeUser=user=>user?({id:user.id,name:user.name,email:user.email,program:user.program,semester:user.semester,role:user.role,roles:user.roles,demo:false}):null;
-const uuidList=ids=>'in.('+[...new Set(ids)].join(',')+')';
 const capacity=value=>value===''||value===null||value===undefined?null:Number(value);
 
 function eventFields(body,refs){
@@ -110,6 +111,9 @@ export async function handleApi(request,env){
       if(b.remember!==false&&readCookie(request,'campus_ephemeral'))cookies.push('campus_ephemeral=; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=0');
       return json({user:safeUser(display)});
     }
+    const academic=await handleAcademic({request,db,user,refs,path,method,body});
+    if(academic instanceof Response){for(const value of cookies)academic.headers.append('Set-Cookie',value);return academic}
+    if(academic)return json(academic.value,academic.status);
     const campus=await handleCampus({request,db,user,refs,env,path,method,body});
     if(campus instanceof Response){for(const value of cookies)campus.headers.append('Set-Cookie',value);return campus}
     if(campus)return json(campus.value,campus.status);
@@ -119,16 +123,17 @@ export async function handleApi(request,env){
       result.user=safeUser(user);return json(result);
     }
     if(path==='/profile'&&method==='PUT'){
-      auth();const b=await body(),name=text(b.name,100),program=refs.programs.find(p=>p.id===b.program);must(name.length>=2&&program,'Vérifiez votre nom et votre filière.');
-      if(!can(user,'student')&&user.departmentId)must(program.departmentId===user.departmentId,'Contactez l’administration pour changer de département.',403);
+      auth();const b=await body(),name=text(b.name,100),program=refs.programs.find(p=>p.id===b.program);must(name.length>=2,'Vérifiez votre nom.');
+      if(!can(user,'admin')&&b.program!==undefined)must(b.program===(user.program||''),'Contactez l’administration pour changer de filière.',403);
+      if(can(user,'admin')&&b.program)must(program,'Filière invalide.');
       const [first_name,last_name]=firstAndLast(name);
-      await db.updateProfile(user.id,{first_name,last_name,program_id:program.uuid,department_id:program.departmentId});return json({ok:true});
+      await db.updateProfile(user.id,{first_name,last_name,...(can(user,'admin')&&program?{program_id:program.uuid,department_id:program.departmentId}:{})});return json({ok:true});
     }
     if(path==='/events'&&method==='POST'){
       auth('organizer');const fields=eventFields(await body(),refs);
       return json({id:rpcResult(await db.saveEvent(user.id,null,fields)).id},201);
     }
-    const match=path.match(/^\/events\/([^/]+)(?:\/(register|participants))?$/);
+    const match=path.match(/^\/events\/([^/]+)(?:\/(register|participants|participants\/stream))?$/);
     if(match){
       auth();const id=decodeURIComponent(match[1]),action=match[2];must(uuid(id),'Identifiant d’événement invalide.');
       const event=await db.getEvent(id);must(event,'Événement introuvable.',404);
@@ -136,13 +141,17 @@ export async function handleApi(request,env){
         auth('student');rpcResult(await db.register(user.id,id,method==='DELETE'));return json({ok:true},method==='POST'?201:200);
       }
       auth('organizer');must(event.organizer_id===user.id||user.roles.includes('admin'),'Vous pouvez gérer uniquement vos événements.',403);
+      if(action==='participants/stream'&&method==='GET'){
+        const snapshot=await participantSnapshot(db,user.id,id,refs);
+        const headers=new Headers(request.headers),jar=new Map((headers.get('cookie')||'').split(';').map(value=>value.trim().split(/=(.*)/s).slice(0,2)).filter(([name])=>name));
+        for(const cookie of cookies){const [name,value]=cookie.split(';')[0].split(/=(.*)/s);if(value)jar.set(name,value);else jar.delete(name)}
+        headers.set('cookie',[...jar].map(([name,value])=>name+'='+value).join('; '));
+        const feedRequest=new Request(request,{headers});
+        const response=participantsStream(snapshot,()=>participantSnapshot(db,user.id,id,refs,feedRequest),request.signal);
+        for(const value of cookies)response.headers.append('Set-Cookie',value);return response;
+      }
       if(action==='participants'&&method==='GET'){
-        const registrations=await db.all('event_registrations',{event_id:'eq.'+id,status:'in.(registered,attended)',order:'registered_at.asc'});
-        const ids=registrations.map(r=>r.student_id);
-        const people=ids.length?await db.all('profiles',{id:uuidList(ids),select:'id,first_name,last_name,email,program_id'}):[];
-        return json({participants:registrations.map(r=>{
-          const p=people.find(p=>p.id===r.student_id);return {name:[p?.first_name,p?.last_name].filter(Boolean).join(' ')||'Non renseigné',email:p?.email||'',program:refs.programs.find(x=>x.uuid===p?.program_id)?.id||'',created_at:r.registered_at};
-        })});
+        return json(await participantSnapshot(db,user.id,id,refs));
       }
       if(!action&&method==='PUT'){rpcResult(await db.saveEvent(user.id,id,eventFields(await body(),refs)));return json({ok:true})}
       if(!action&&method==='DELETE'){rpcResult(await db.cancelEvent(user.id,id));return json({ok:true})}
