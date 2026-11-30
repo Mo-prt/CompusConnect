@@ -1,5 +1,6 @@
 import fs from 'node:fs/promises';
 import {build} from 'esbuild';
+import {frontendSourcePlugin} from './frontend-source.mjs';
 await fs.rm('dist',{recursive:true,force:true});
 await fs.mkdir('dist/server',{recursive:true});
 await fs.mkdir('dist/.openai',{recursive:true});
@@ -12,7 +13,7 @@ await build({
   target:'es2022',
   outfile:'dist/server/index.js',
   loader:{'.html':'text','.css':'text','.jpg':'binary'},
-  plugins:[{name:'frontend-source',setup(bundle){bundle.onLoad({filter:/\/src\/(app|spaces|experience|theme|academic)\.js$/},async({path})=>({contents:await fs.readFile(path,'utf8'),loader:'text'}))}}],
+  plugins:[frontendSourcePlugin],
   legalComments:'none',
   define:{__CAMPUS_EDITOR_SCRIPT__:JSON.stringify(editor.outputFiles[0].text)},
 });
