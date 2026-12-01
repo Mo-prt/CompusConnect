@@ -1,0 +1,17 @@
+digraph registration {
+  graph [rankdir=TB, bgcolor="white", pad="0.2", nodesep="0.3", ranksep="0.35", fontname="DejaVu Sans"];
+  node [shape=box, style="rounded,filled", fontname="DejaVu Sans", fontsize=11, color="#D6DDE1", fillcolor="#F6F8F9", fontcolor="#17252D", margin="0.16,0.11"];
+  edge [fontname="DejaVu Sans", fontsize=9, color="#697B86", arrowsize=0.7];
+  browser [label="Étudiant connecté\nPOST /events/:id/register"];
+  worker [label="Worker\nSession + profil + rôle", fillcolor="#17252D", fontcolor="white"];
+  subgraph cluster_transaction {
+    label="Transaction PostgreSQL"; fontname="DejaVu Sans"; fontsize=11; fontcolor="#725218"; color="#C58B21"; style="rounded";
+    lock [label="Verrou de l'événement\nSELECT … FOR UPDATE", fillcolor="#FFF4DC"];
+    check [label="Publication · début futur · filière\nDoublon · capacité disponible"];
+    write [label="Inscription ou réactivation\nCOMMIT", fillcolor="#FFF4DC"];
+    lock -> check -> write;
+  }
+  response [label="Réponse à l'étudiant\nListe organisateur actualisée par SSE"];
+  browser -> worker -> lock;
+  write -> response;
+}

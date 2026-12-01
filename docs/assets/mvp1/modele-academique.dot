@@ -1,0 +1,31 @@
+digraph academic {
+  graph [rankdir=TB, bgcolor="white", pad="0.25", nodesep="0.4", ranksep="0.6", fontname="DejaVu Sans", fontsize=11];
+  node [shape=box, style="rounded,filled", fontname="DejaVu Sans", fontsize=11, color="#D6DDE1", fillcolor="#F6F8F9", fontcolor="#17252D", margin="0.14,0.12"];
+  edge [fontname="DejaVu Sans", fontsize=9, color="#697B86", fontcolor="#41535D", arrowsize=0.65];
+  departments [label="departments\nDépartement", fillcolor="#17252D", fontcolor="white"];
+  programs [label="programs\nFilière"];
+  pm [label="program_modules\nFilière + module + année", fillcolor="#FFF4DC", color="#C58B21"];
+  modules [label="modules\nModule / responsable"];
+  semesters [label="semesters\nSemestre / année"];
+  timetables [label="timetables\nEDT courant / version"];
+  sessions [label="timetable_sessions\nJour / heures / date / notes", fillcolor="#FFF4DC", color="#C58B21"];
+  classrooms [label="classrooms\nSalle"];
+  profiles [label="profiles\nEnseignant / chef"];
+  heads [label="department_heads\nResponsable / permanences"];
+  {rank=same; departments; profiles;}
+  {rank=same; programs; heads;}
+  {rank=same; pm; modules; semesters;}
+  {rank=same; timetables; classrooms;}
+  departments -> programs [label="1 → N"];
+  departments -> heads [label="1 → N"];
+  profiles -> heads [label="1 → N"];
+  programs -> pm [label="1 → N"];
+  modules -> pm [label="1 → N", constraint=false];
+  semesters -> modules [label="1 → N", constraint=false];
+  programs -> timetables [label="1 → N"];
+  semesters -> timetables [label="1 → N"];
+  timetables -> sessions [label="1 → N"];
+  modules -> sessions [label="1 → N"];
+  classrooms -> sessions [label="1 → N"];
+  profiles -> modules [style=dashed, label="responsable", constraint=false];
+}

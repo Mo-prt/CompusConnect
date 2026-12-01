@@ -1,0 +1,16 @@
+digraph events {
+  graph [rankdir=TB, bgcolor="white", pad="0.25", nodesep="0.5", ranksep="0.6", fontname="DejaVu Sans"];
+  node [shape=box, style="rounded,filled", fontname="DejaVu Sans", fontsize=11, color="#D6DDE1", fillcolor="#F6F8F9", fontcolor="#17252D", margin="0.18,0.14"];
+  edge [fontname="DejaVu Sans", fontsize=9, color="#697B86", fontcolor="#41535D", arrowsize=0.7];
+  profiles [label="profiles\nUID Auth = id", fillcolor="#17252D", fontcolor="white"];
+  events [label="events\nOrganisateur / dates / statut", fillcolor="#17252D", fontcolor="white"];
+  regs [label="event_registrations\nUNIQUE(event_id, student_id)\nStatut et dates", fillcolor="#FFF4DC", color="#C58B21"];
+  targets [label="event_program_targets\nevent_id + program_id"];
+  programs [label="programs\nFilières cibles"];
+  {rank=same; regs; targets;}
+  profiles -> events [label="1 → N · propriétaire"];
+  events -> regs [label="1 → N"];
+  profiles -> regs [label="1 → N · étudiant"];
+  events -> targets [label="1 → N"];
+  programs -> targets [label="1 → N"];
+}

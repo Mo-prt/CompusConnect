@@ -1,0 +1,17 @@
+digraph architecture {
+  graph [rankdir=TB, bgcolor="white", pad="0.25", nodesep="0.38", ranksep="0.5", fontname="DejaVu Sans", fontsize=11];
+  node [shape=box, style="rounded,filled", fontname="DejaVu Sans", fontsize=11, color="#D6DDE1", fillcolor="#F6F8F9", fontcolor="#17252D", margin="0.17,0.14"];
+  edge [fontname="DejaVu Sans", fontsize=9, color="#697B86", fontcolor="#41535D", arrowsize=0.7];
+  browser [label="Navigateur\nHTML · CSS · JavaScript\nPages publiques / espace privé"];
+  worker [label="Cloudflare Worker\n/api · session · permissions\nvalidation · PDF · SSE", fillcolor="#17252D", color="#17252D", fontcolor="white"];
+  auth [label="Supabase Auth\nIdentité et mots de passe"];
+  rest [label="PostgREST\nTables et fonctions SQL"];
+  db [label="PostgreSQL\nRéférentiel et transactions", fillcolor="#FFF4DC", color="#C58B21"];
+  storage [label="Storage privé\nPDF original facultatif"];
+  {rank=same; auth; rest; storage;}
+  browser -> worker [label="HTTPS\ncookies HttpOnly"];
+  worker -> auth [label="HTTPS"];
+  worker -> rest [label="clé serveur"];
+  rest -> db;
+  worker -> storage [label="accès contrôlé"];
+}
