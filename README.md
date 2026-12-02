@@ -2,6 +2,8 @@
 
 Portail académique en français pour la Faculté Polydisciplinaire de Khouribga. Le backend est adapté au **schéma Supabase déjà existant** : `profiles`, `user_roles`, `programs`, `events`, `event_registrations`, etc.
 
+Le [résumé complet de l'application, en anglais](docs/APP_OVERVIEW.md) présente les fonctions F01–F08, les trois MVP, les rôles, l'architecture et les validations ou intégrations restantes.
+
 Les écrans suivent les fonctionnalités **F01 à F08 du cahier des charges** : compte, département, événements, pédagogie, entraide, assistant et services campus. Voir [la correspondance avec le cahier des charges](docs/DESIGN_ET_FONCTIONNALITES.md).
 
 Les contrats et droits des routes sont décrits dans [la documentation API](docs/API.md).
