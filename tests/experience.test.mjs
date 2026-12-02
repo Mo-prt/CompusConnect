@@ -84,6 +84,21 @@ test('a rejected profile change preserves the current program and displays the s
   assert.match(get('profile-error').innerHTML,/Sélectionnez une filière active/);assert.equal(vm.runInContext('state.user.program',ctx),'SIIA');assert.equal(calls.filter(c=>c.url.includes('/bootstrap')).length,count);
 });
 
+test('a saved program does not display the previous modules if academic reloading is temporarily unavailable',async()=>{
+  let saved=false,account=user;
+  const {ctx,get,handlers}=await context({hash:'#profile',profileReply:()=>Response.json({user:account,programs:publicFixture.programs,canChangeProgram:true}),
+    profileSaveReply:()=>{saved=true;account={...user,program:'MBF',semester:'S1'};return Response.json({ok:true,user:account})},
+    bootstrapReply:()=>saved?Response.json({error:'Service temporairement indisponible.'},{status:503}):Response.json({...structuredClone(base),user:account})});
+  await new Promise(resolve=>setTimeout(resolve,20));
+  const submit=handlers.find(h=>h.name==='submit'&&h.capture===true).fn;
+  const form={id:'profile-form',values:{name:'Amine Test',program:'MBF'},querySelector(selector){return selector.includes('error')?get('profile-error'):{disabled:false}}};
+  await submit({target:form,preventDefault(){},stopImmediatePropagation(){}});await new Promise(resolve=>setTimeout(resolve,20));
+  assert.equal(vm.runInContext('state.user.program',ctx),'MBF');assert.equal(vm.runInContext('state.data.modules.length',ctx),0);
+  assert.match(get('toast').textContent,/profil est enregistré.*Réessayez/);
+  vm.runInContext("state.page='schedule';render()",ctx);
+  assert.match(get('app').innerHTML,/Données académiques indisponibles/);assert.match(get('app').innerHTML,/data-action="retry"/);assert.doesNotMatch(get('app').innerHTML,/Deep Learning|Affectation académique à compléter/);
+});
+
 test('public, account and academic screens share the theme without rerendering a form or calling the API',async()=>{
   const {ctx,get,calls,root}=await context({signedIn:false});
   for(const page of ['landing','campus','news','events','help','login','register','forgot-password','reset-password','documents']){

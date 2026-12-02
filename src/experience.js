@@ -46,8 +46,11 @@ async function saveProfile(input){
   state.user=result.user;state.program=result.user.program;state.semester=result.user.semester;
   state.semesterId='';state.week=0;state.eventProgram='Toutes';state.contentQuery='';state.error=null;
   state.workspace=emptyCampus();state.workspaceError='';state.academicData=null;state.academicActor=null;
+  // The saved assignment is authoritative. Discard the old program's content
+  // even if the following academic request fails temporarily.
+  state.data={user:result.user,programs:[],events:[],semesters:[],modules:[],schedule:[],program:result.user.program,semester:result.user.semester,semesterId:'',academicYear:''};
   state.profileData=null;state.profileActor=null;state.profileError='';
-  await refresh();await loadProfile();toast('Votre profil est enregistré. Les données de votre filière ont été actualisées.');
+  await refresh();await loadProfile();toast(state.error?'Votre profil est enregistré. Réessayez le chargement des données académiques.':'Votre profil est enregistré. Les données de votre filière ont été actualisées.');
 }
 let refreshSequence=0,publicRequest=null;
 const publicView=()=>['landing','campus','news','news-detail','events','login','register','help'].includes(state.page);
@@ -258,7 +261,7 @@ profilePage=function(){
   return baseProfile();
 };
 helpPage=function(){return heading('Aide & confidentialité','Quelques repères pour utiliser votre campus connecté.')+[['Mon compte','Créez votre compte, confirmez votre adresse email et connectez-vous avec votre email et votre mot de passe. '],['Mes accès','Le profil étudiant donne accès aux services du campus. Les espaces enseignants et organisateurs suivent les rôles attribués par l’établissement.'],['Mes données','Vos réclamations et conversations sont privées. Les documents et ressources sont accessibles selon votre filière et les permissions de leur auteur. Ne publiez que les coordonnées que vous souhaitez partager dans une annonce.'],['Événements et échanges','Les inscriptions sont gratuites. Les demandes Marketplace organisent les échanges entre étudiants ; aucun paiement ni livraison n’est proposé sur le site.']].map(([title,text])=>`<section class="help-card panel"><h2>${title}</h2><p>${text}</p></section>`).join('')};
-currentPage=function(){if(state.user&&state.error&&!state.data?.programs.length&&['dashboard','department','modules','schedule'].includes(state.page))return heading(pageTitles[state.page])+empty('Affectation académique à compléter',state.error,'layers','<a href="#profile" class="btn">Choisir ma filière</a>');return ({'academic-admin':academicPage,teaching:teachingDashboard,'teaching-modules':teachingModules,'teaching-schedule':teachingSchedule,organizer:organizerWorkspace,announcements:announcementsPage,documents:()=>documentsPage(false),library:()=>documentsPage(true),complaints:complaintsPage,news:newsPage,lost:lostPage,collaboration:collaborationPage,assistant:assistantPage,recommendations:recommendationsPage,map:mapPage,marketplace:marketplacePage}[state.page]||basePage)()};
+currentPage=function(){if(state.user&&state.error&&!state.data?.programs.length&&['dashboard','department','modules','schedule'].includes(state.page))return heading(pageTitles[state.page])+empty(state.user.program?'Données académiques indisponibles':'Affectation académique à compléter',state.error,'layers',state.user.program?action('retry','Réessayer','btn secondary'):'<a href="#profile" class="btn">Choisir ma filière</a>');return ({'academic-admin':academicPage,teaching:teachingDashboard,'teaching-modules':teachingModules,'teaching-schedule':teachingSchedule,organizer:organizerWorkspace,announcements:announcementsPage,documents:()=>documentsPage(false),library:()=>documentsPage(true),complaints:complaintsPage,news:newsPage,lost:lostPage,collaboration:collaborationPage,assistant:assistantPage,recommendations:recommendationsPage,map:mapPage,marketplace:marketplacePage}[state.page]||basePage)()};
 
 const inputField=(name,label,type='text',required=true,extra='')=>`<label>${label}<input name="${name}" type="${type}" ${required?'required':''} ${extra}></label>`;
 const textField=(name,label,min=10)=>`<label class="span2">${label}<textarea name="${name}" required minlength="${min}" maxlength="6000"></textarea></label>`;
