@@ -65,12 +65,46 @@ test('staff academic scope follows assignments and department boundaries',async(
   const teacher=await call('/academic/manage','GET',undefined,'teacher');assert.deepEqual(teacher.data.departments,[]);assert.ok(teacher.data.sessions.some(s=>s.id===refs.sb));assert.ok(!teacher.data.sessions.some(s=>s.id===refs.sc));
 });
 
+test('login completes an empty student assignment from signup metadata, ignoring a different program in the request',async()=>{
+  const account=accounts.find(a=>a.id===people.student),metadata=account.metadata;
+  account.metadata={program_id:refs.b};
+  await pg.query('UPDATE profiles SET program_id=NULL,department_id=NULL WHERE id=$1',[people.student]);
+  try{
+    const login=await call('/auth/login','POST',{email:'student@example.test',password:'password-test',program:'C'},'anonymous');
+    assert.equal(login.status,200);assert.equal(login.data.user.program,'B');assert.deepEqual(login.data.user.roles,['student']);
+    const stored=(await pg.query('SELECT program_id,department_id FROM profiles WHERE id=$1',[people.student])).rows[0];
+    assert.equal(stored.program_id,refs.b);assert.equal(stored.department_id,refs.department);
+    const data=await call('/bootstrap');assert.equal(data.status,200);assert.equal(data.data.program,'B');assert.deepEqual(data.data.programs.map(p=>p.id),['B']);assert.ok(data.data.schedule.some(s=>s.title==='Module B'));
+    assert.equal((await call('/bootstrap?program=A')).status,403);
+  }finally{account.metadata=metadata;await pg.query('UPDATE profiles SET program_id=$1,department_id=$2 WHERE id=$3',[refs.a,refs.department,people.student])}
+});
+
+test('signup metadata and login inputs cannot replace an existing student assignment',async()=>{
+  const account=accounts.find(a=>a.id===people.student),metadata=account.metadata;account.metadata={program_id:refs.b};
+  try{
+    const login=await call('/auth/login','POST',{email:'student@example.test',password:'password-test',program:'C'},'anonymous');
+    assert.equal(login.status,200);assert.equal(login.data.user.program,'A');
+    assert.equal((await pg.query('SELECT program_id FROM profiles WHERE id=$1',[people.student])).rows[0].program_id,refs.a);
+  }finally{account.metadata=metadata}
+});
+
+test('an unassigned student receives an actionable error and cannot choose another program',async()=>{
+  await pg.query('UPDATE profiles SET program_id=NULL,department_id=NULL WHERE id=$1',[people.student]);
+  try{
+    for(const path of ['/bootstrap','/bootstrap?program=A','/academic/timetable.pdf?program=A']){
+      const result=await call(path);assert.equal(result.status,403);assert.match(result.data.error,/Aucune filière active.*administration/);
+    }
+  }finally{await pg.query('UPDATE profiles SET program_id=$1,department_id=$2 WHERE id=$3',[refs.a,refs.department,people.student])}
+});
+
 test('staff without an academic assignment can use their space without receiving another program’s data',async()=>{
+  const account=accounts.find(a=>a.id===people.organizer),metadata=account.metadata;account.metadata={program_id:refs.a};
   await pg.query('UPDATE profiles SET program_id=NULL,department_id=NULL WHERE id=$1',[people.organizer]);
   try{
+    const login=await call('/auth/login','POST',{email:'organizer@example.test',password:'password-test'},'anonymous');assert.equal(login.status,200);assert.equal(login.data.user.program,'');
     const result=await call('/bootstrap','GET',undefined,'organizer');assert.equal(result.status,200);assert.equal(result.data.user.program,'');assert.deepEqual(result.data.programs,[]);assert.deepEqual(result.data.modules,[]);assert.deepEqual(result.data.schedule,[]);
     assert.equal((await call('/bootstrap?program=A','GET',undefined,'organizer')).status,403);
-  }finally{await pg.query('UPDATE profiles SET program_id=$1,department_id=$2 WHERE id=$3',[refs.a,refs.department,people.organizer])}
+  }finally{account.metadata=metadata;await pg.query('UPDATE profiles SET program_id=$1,department_id=$2 WHERE id=$3',[refs.a,refs.department,people.organizer])}
 });
 
 test('a teacher configured in Supabase is recognized through their role and module assignments without per-account code',async()=>{

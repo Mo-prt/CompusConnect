@@ -93,6 +93,8 @@ Les heures de module sont `weekly_hours`, donc affichées en heures par semaine.
 
 ## 6. Diagnostic
 
+**« Aucune filière active n’est affectée à votre compte »** : vérifier `profiles.program_id` et le caractère actif de la filière liée. Le menu de l'EDT sélectionne une vue et ne modifie pas l'affectation du compte. L'application complète à l'inscription ou à la connexion un profil uniquement étudiant et encore vide depuis le `program_id` des métadonnées d'inscription, si la filière est active et le département compatible. Elle ne remplace aucune affectation existante et ne réaffecte pas le personnel. Sans métadonnée valide, l'administration doit renseigner la filière réelle dans le profil. Aucun nouveau rôle, mot de passe ni complément SQL n'est nécessaire pour cette correction.
+
 - **HTTP 401** : clé refusée, révoquée, d’un autre projet ou mal copiée.
 - **PGRST202** : fonction complémentaire absente ou cache PostgREST non actualisé.
 - **PGRST205 / 42P01** : table manquante ou inaccessible.

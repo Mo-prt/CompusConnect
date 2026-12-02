@@ -20,6 +20,8 @@ La récupération utilise des cookies HttpOnly/Secure signés, avec un usage et 
 
 Après changement du mot de passe, une déconnexion globale Supabase est demandée ; son échec est signalé sans masquer le succès du changement. Les JWT déjà émis peuvent rester valides jusqu’à expiration. Voir [la configuration et la recette de récupération](RECUPERATION_MOT_DE_PASSE.md).
 
+Si un trigger Auth a déjà créé un profil étudiant actif sans filière, l'inscription ou la connexion complète uniquement cette affectation vide depuis le `program_id` conservé à l'inscription. Une filière existante, un département incompatible et les comptes de personnel ne sont pas réaffectés. Le champ `program` envoyé lors de la connexion reste ignoré. Un étudiant sans affectation exploitable reçoit une erreur explicite l'invitant à faire compléter son profil ; la liste publique des filières ne lui donne aucun droit académique.
+
 ## Accès visiteurs sans compte
 
 | Méthode et chemin | Résultat public |

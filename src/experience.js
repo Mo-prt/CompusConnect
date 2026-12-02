@@ -65,14 +65,25 @@ refresh=async function(){
     return;
   }
   try{
-    const data=await api('/bootstrap?program='+encodeURIComponent(state.program)+'&semester='+encodeURIComponent(state.semesterId||state.semester));
+    const query=new URLSearchParams({semester:state.semesterId||state.semester});
+    // Student selection belongs to the stored profile, not the public catalog or
+    // a stale browser value (including a program code renamed by administration).
+    if(state.user.roles.some(role=>['teacher','department_head','organizer','admin'].includes(role)))query.set('program',state.program);
+    const data=await api('/bootstrap?'+query);
     if(sequence!==refreshSequence)return;
     Object.assign(state,{data,user:data.user,program:data.program,semester:data.semester,semesterId:data.semesterId,error:null});
     if(data.user){
       state.activeRole=spaceRole();state.selectedRole=state.activeRole;
       try{const workspace=await api('/campus');if(sequence===refreshSequence){state.workspace=workspace;state.workspaceError=''}}catch(error){state.workspace=emptyCampus();state.workspaceError=error.message}
     }else{state.workspace=emptyCampus();state.activeRole=''}
-  }catch(error){state.error=error.message}
+  }catch(error){
+    if(sequence!==refreshSequence)return;
+    state.error=error.message;
+    if(error.status===403||state.data?.user?.id!==state.user?.id){
+      state.data={user:state.user,programs:[],events:[],semesters:[],modules:[],schedule:[],program:'',semester:'',semesterId:'',academicYear:''};
+      state.program='';state.semester='';state.semesterId='';state.workspace=emptyCampus();
+    }
+  }
   await loadPublicSite(true);
   if(sequence===refreshSequence)render();
 };
@@ -219,7 +230,7 @@ const listingTypes={sale:'Cession',loan:'Prêt',donation:'Don',exchange:'Échang
 function marketplacePage(){const tab=getTab('marketplace','all'),rows=state.workspace.listings.filter(matchesQuery).filter(r=>tab==='mine'?r.seller_id===state.user.id:tab==='all'?true:r.listing_type===tab);return heading('Marketplace étudiant','Achetez, prêtez, donnez ou échangez entre étudiants.',hasRole('student')?action('new-resource',icon('plus')+' Publier une offre','btn','data-kind="listing"'):'')+tabs('marketplace',[['all','Toutes les offres'],['sale','Cessions'],['loan','Prêts'],['donation','Dons'],['exchange','Échanges'],['mine','Mes offres'],['requests','Mes demandes']],tab)+searchBox('Rechercher du matériel, un livre…')+(tab==='requests'?panelList(state.workspace.transactions,r=>`<div class="resource-row"><span class="file-symbol">${icon('briefcase')}</span><div><h3>${esc(state.workspace.listings.find(l=>l.id===r.listing_id)?.title||'Offre')}</h3><p>${r.owner_id===state.user.id?'Demande reçue':'Ma demande'} · ${shortDate(r.requested_at)}</p></div>${badge(transactionLabels[r.status],r.status==='accepted'?'green':'')}<div class="row-actions">${r.status==='requested'&&r.owner_id===state.user.id?action('decide-transaction','Accepter','btn small',`data-id="${esc(r.id)}" data-value="accepted"`)+action('decide-transaction','Refuser','btn secondary small',`data-id="${esc(r.id)}" data-value="rejected"`):r.status==='accepted'&&r.owner_id===state.user.id?action('decide-transaction','Terminer','btn small',`data-id="${esc(r.id)}" data-value="completed"`):''}${['requested','accepted'].includes(r.status)&&r.requester_id===state.user.id?action('decide-transaction','Annuler','text-btn',`data-id="${esc(r.id)}" data-value="cancelled"`):''}</div></div>`,'Aucune demande en cours'):`<div class="module-grid">${rows.map(r=>`<article class="module-card listing-card">${r.image_file_id?`<img class="listing-card-image" src="/api/files/${encodeURIComponent(r.image_file_id)}?inline=1" alt="${esc(r.title)}">`:`<div class="listing-placeholder">${icon('briefcase')}<span>${esc(listingTypes[r.listing_type])}</span></div>`}<div class="module-top">${badge(r.status==='available'?'Disponible':r.status==='reserved'?'Réservée':'Clôturée',r.status==='available'?'green':'')}</div><h3>${esc(r.title)}</h3><p>${esc(r.description?.slice(0,100))}</p><div class="module-bottom"><strong class="listing-price">${r.listing_type==='sale'?Number(r.price).toLocaleString('fr-MA')+' MAD':esc(listingTypes[r.listing_type])}</strong>${rowButton('view-listing',r.id)}</div></article>`).join('')||empty('Aucune offre pour cette sélection','Partagez du matériel ou un livre avec la communauté.','briefcase')}</div>`)}
 profilePage=baseProfile;
 helpPage=function(){return heading('Aide & confidentialité','Quelques repères pour utiliser votre campus connecté.')+[['Mon compte','Créez votre compte, confirmez votre adresse email et connectez-vous avec votre email et votre mot de passe. '],['Mes accès','Le profil étudiant donne accès aux services du campus. Les espaces enseignants et organisateurs suivent les rôles attribués par l’établissement.'],['Mes données','Vos réclamations et conversations sont privées. Les documents et ressources sont accessibles selon votre filière et les permissions de leur auteur. Ne publiez que les coordonnées que vous souhaitez partager dans une annonce.'],['Événements et échanges','Les inscriptions sont gratuites. Les demandes Marketplace organisent les échanges entre étudiants ; aucun paiement ni livraison n’est proposé sur le site.']].map(([title,text])=>`<section class="help-card panel"><h2>${title}</h2><p>${text}</p></section>`).join('')};
-currentPage=function(){return ({'academic-admin':academicPage,teaching:teachingDashboard,'teaching-modules':teachingModules,'teaching-schedule':teachingSchedule,organizer:organizerWorkspace,announcements:announcementsPage,documents:()=>documentsPage(false),library:()=>documentsPage(true),complaints:complaintsPage,news:newsPage,lost:lostPage,collaboration:collaborationPage,assistant:assistantPage,recommendations:recommendationsPage,map:mapPage,marketplace:marketplacePage}[state.page]||basePage)()};
+currentPage=function(){if(state.user&&state.error&&!state.data?.programs.length&&['dashboard','department','modules','schedule'].includes(state.page))return heading(pageTitles[state.page])+empty('Affectation académique à compléter',state.error,'layers',action('retry','Actualiser','btn secondary'));return ({'academic-admin':academicPage,teaching:teachingDashboard,'teaching-modules':teachingModules,'teaching-schedule':teachingSchedule,organizer:organizerWorkspace,announcements:announcementsPage,documents:()=>documentsPage(false),library:()=>documentsPage(true),complaints:complaintsPage,news:newsPage,lost:lostPage,collaboration:collaborationPage,assistant:assistantPage,recommendations:recommendationsPage,map:mapPage,marketplace:marketplacePage}[state.page]||basePage)()};
 
 const inputField=(name,label,type='text',required=true,extra='')=>`<label>${label}<input name="${name}" type="${type}" ${required?'required':''} ${extra}></label>`;
 const textField=(name,label,min=10)=>`<label class="span2">${label}<textarea name="${name}" required minlength="${min}" maxlength="6000"></textarea></label>`;

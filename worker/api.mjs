@@ -97,13 +97,20 @@ export async function handleApi(request,env){
         if(!signed.access_token){cookies=clearSessionCookies();return json({requiresEmailConfirmation:true,message:'Consultez votre messagerie pour confirmer votre adresse, puis connectez-vous.'},202)}
       }else signed=await db.signIn(email,password);
       must(signed.user?.id&&uuid(signed.user.id),'Réponse Supabase Auth invalide.',502);
-      const current=await db.profile(signed.user.id);
+      let current=await db.profile(signed.user.id);
       if(current)must(current.account_status==='active','Votre compte est en attente, suspendu ou désactivé.',403);
+      const metadata=signed.user.user_metadata||{};
+      const profileProgram=refs.programs.find(p=>p.uuid===(current?.program_id||program?.uuid||metadata.program_id));
       if(!current||!current.roles.length){
-        const metadata=signed.user.user_metadata||{};
-        const profileProgram=refs.programs.find(p=>p.uuid===(current?.program_id||program?.uuid||metadata.program_id));
         must(profileProgram,'Votre filière doit être configurée. Contactez l’administration.',403);
         await db.ensureProfile(signed.user,profileProgram.uuid,text(metadata.first_name,100)||email.split('@')[0],text(metadata.last_name,100));
+        current=await db.profile(signed.user.id);
+      }
+      // An Auth trigger may have created the student profile before our signup
+      // callback, without copying its program. Complete only an empty assignment
+      // from the stored signup data; never replace an existing or staff assignment.
+      if(current&&!current.program_id&&current.roles.length===1&&current.roles[0]==='student'&&profileProgram&&(!current.department_id||current.department_id===profileProgram.departmentId)){
+        await db.update('profiles',signed.user.id,{program_id:profileProgram.uuid,department_id:profileProgram.departmentId},{program_id:'is.null',account_status:'eq.active',department_id:current.department_id?'eq.'+current.department_id:'is.null'});
       }
       const display=await displayUser(db,signed.user,refs);requireActive(display);
       if(program&&display.programId)must(display.program===program.id,'La filière choisie ne correspond pas à votre profil.',401);
