@@ -1,0 +1,13 @@
+digraph recovery {
+  graph [rankdir=TB, bgcolor="white", pad="0.2", nodesep="0.35", ranksep="0.35", fontname="DejaVu Sans"];
+  node [shape=box, style="rounded,filled", fontname="DejaVu Sans", fontsize=11, color="#D6DDE1", fillcolor="#F6F8F9", fontcolor="#17252D", margin="0.16,0.12"];
+  edge [fontname="DejaVu Sans", fontsize=9, color="#697B86", arrowsize=0.7];
+  request [label="1. Email saisi sur le site\nPOST /api/auth/recover"];
+  proof [label="2. Worker : preuve PKCE\nCookie signé · 20 minutes", fillcolor="#17252D", fontcolor="white"];
+  mail [label="3. Supabase Auth envoie le lien\nAccusé générique sur le site"];
+  callback [label="4. Retour avec un code\nVérification de la preuve + échange PKCE"];
+  reset [label="5. Autorisation de réinitialisation\nCookie signé · au plus 10 minutes", fillcolor="#FFF4DC", color="#C58B21"];
+  password [label="6. Nouveau mot de passe + confirmation\nPreuve et identité revérifiées"];
+  done [label="7. Modification par Supabase Auth\nCookies effacés · retour à la connexion"];
+  request -> proof -> mail -> callback -> reset -> password -> done;
+}

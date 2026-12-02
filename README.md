@@ -8,6 +8,8 @@ Les contrats et droits des routes sont décrits dans [la documentation API](docs
 
 La [documentation technique du MVP1](docs/TECHNIQUE_MVP1.md) décrit le périmètre F01–F03, l'architecture, le modèle relationnel, les autorisations, l'installation et la recette. Le [rapport PDF et la version Word modifiable](docs/exports/README.md) sont disponibles dans le dépôt. Les schémas et leurs sources Graphviz sont conservés dans `docs/assets/mvp1/`.
 
+Le [support de présentation du travail réalisé](docs/PRESENTATION_TRAVAIL_MVP1.md) fournit un paragraphe oral, les interfaces, les justifications des choix et un parcours détaillé « Mot de passe oublié ». Ses versions PDF et Word figurent également dans `docs/exports/`.
+
 Le **mode sombre** anthracite et or est actif par défaut sur toutes les pages. Le bouton soleil/lune permet de revenir au mode clair. Le choix est mémorisé dans le navigateur, appliqué dès le chargement et synchronisé entre les onglets, sans recharger les formulaires. Aucune configuration Supabase supplémentaire n’est nécessaire.
 
 Les espaces **Enseignant / Chef de département** et **Organisateur** ont leurs tableaux de bord et menus. L’enseignant suit ses affectations et publications ; l’organisateur gère ses événements, leurs participants et les actualités. Voir [la configuration des comptes et la recette](docs/ESPACES_PERSONNELS.md). La liste des participants dispose d’un suivi en direct pendant son ouverture.
