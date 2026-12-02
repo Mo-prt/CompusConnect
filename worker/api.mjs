@@ -15,6 +15,7 @@ const text=(value,max=200)=>typeof value==='string'?value.trim().slice(0,max):''
 const uuid=value=>typeof value==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 const firstAndLast=name=>{const parts=name.split(/\s+/);return [parts.shift()||'',parts.join(' ')||parts[0]||'']};
 const can=(user,role)=>user&&(user.roles.includes(role)||user.roles.includes('admin'));
+const canEditProgram=user=>can(user,'admin')||!!user?.roles.includes('student')&&!user.roles.some(role=>['teacher','department_head'].includes(role));
 const safeUser=user=>user?({id:user.id,name:user.name,email:user.email,program:user.program,semester:user.semester,role:user.role,roles:user.roles,demo:false}):null;
 const capacity=value=>value===''||value===null||value===undefined?null:Number(value);
 
@@ -129,12 +130,18 @@ export async function handleApi(request,env){
       const result=await bootstrap(db,refs,url.searchParams.get('program'),url.searchParams.get('semester'),user);
       result.user=safeUser(user);return json(result);
     }
+    if(path==='/profile'&&method==='GET'){
+      auth();const editable=canEditProgram(user);
+      return json({user:safeUser(user),canChangeProgram:editable,programs:refs.programs.filter(p=>editable||p.id===user.program).map(p=>({id:p.id,name:p.name,department:p.department}))});
+    }
     if(path==='/profile'&&method==='PUT'){
       auth();const b=await body(),name=text(b.name,100),program=refs.programs.find(p=>p.id===b.program);must(name.length>=2,'Vérifiez votre nom.');
-      if(!can(user,'admin')&&b.program!==undefined)must(b.program===(user.program||''),'Contactez l’administration pour changer de filière.',403);
-      if(can(user,'admin')&&b.program)must(program,'Filière invalide.');
+      const changesProgram=b.program!==undefined,editable=canEditProgram(user);
+      if(changesProgram&&!editable)must(b.program===(user.program||''),'Les affectations du personnel sont gérées par l’administration.',403);
+      if(changesProgram&&editable)must(program,'Sélectionnez une filière active.');
       const [first_name,last_name]=firstAndLast(name);
-      await db.updateProfile(user.id,{first_name,last_name,...(can(user,'admin')&&program?{program_id:program.uuid,department_id:program.departmentId}:{})});return json({ok:true});
+      await db.updateProfile(user.id,{first_name,last_name,...(changesProgram&&editable?{program_id:program.uuid,department_id:program.departmentId}:{})});
+      return json({ok:true,user:safeUser(await displayUser(db,session.authUser,refs))});
     }
     if(path==='/events'&&method==='POST'){
       auth('organizer');const fields=eventFields(await body(),refs);

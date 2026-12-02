@@ -44,15 +44,60 @@ before(async()=>{
 });
 after(async()=>{globalThis.fetch=originalFetch;await pg.close()});
 
-test('student program isolation is enforced in bootstrap, profile updates and PDF downloads',async()=>{
+test('student academic data and PDFs stay scoped to the stored program',async()=>{
   const own=await call('/bootstrap?program=A');assert.equal(own.status,200);assert.deepEqual(own.data.programs.map(p=>p.id),['A']);
   for(const code of ['B','C']){
     assert.equal((await call('/bootstrap?program='+code)).status,403);
     assert.equal((await call('/academic/timetable.pdf?program='+code+'&week=2026-12-07')).status,403);
-    assert.equal((await call('/profile','PUT',{name:'Tentative',program:code})).status,403);
   }
   assert.equal((await call('/auth/me')).data.user.program,'A');
   assert.equal((await call('/academic/manage')).status,403);assert.equal((await call('/academic/manage','GET',undefined,'organizer')).status,403);
+});
+
+test('students can change their own program and department while roles and other profiles remain unchanged',async()=>{
+  const old=(await pg.query('SELECT * FROM profiles WHERE id=$1',[people.student])).rows[0];
+  try{
+    const options=await call('/profile');assert.equal(options.status,200);assert.equal(options.data.canChangeProgram,true);assert.deepEqual(options.data.programs.map(p=>p.id).sort(),['A','B','C']);assert.equal(options.data.modules,undefined);
+    const saved=await call('/profile','PUT',{name:'Étudiant Mis à jour',program:'C',id:people.organizer,roles:['admin'],role:'admin',email:'other@example.test'});
+    assert.equal(saved.status,200);assert.equal(saved.data.user.program,'C');assert.deepEqual(saved.data.user.roles,['student']);
+    const profile=(await pg.query('SELECT * FROM profiles WHERE id=$1',[people.student])).rows[0];
+    assert.equal(profile.program_id,refs.c);assert.equal(profile.department_id,refs.otherDepartment);assert.equal(profile.email,old.email);
+    assert.equal((await pg.query('SELECT program_id FROM profiles WHERE id=$1',[people.organizer])).rows[0].program_id,refs.a);
+    const academic=await call('/bootstrap');assert.equal(academic.status,200);assert.equal(academic.data.program,'C');assert.ok(academic.data.modules.some(m=>m[1]==='Module C'));assert.ok(!academic.data.modules.some(m=>m[1]==='Module A'));
+    assert.equal((await call('/bootstrap?program=A')).status,403);assert.equal((await call('/academic/timetable.pdf?program=C&week=2026-12-07')).status,200);
+    assert.equal((await call('/academic/manage')).status,403);
+    const relogin=await call('/auth/login','POST',{email:'student@example.test',password:'password-test'},'anonymous');assert.equal(relogin.data.user.program,'C');
+  }finally{await pg.query('UPDATE profiles SET program_id=$1,department_id=$2,first_name=$3,last_name=$4 WHERE id=$5',[old.program_id,old.department_id,old.first_name,old.last_name,people.student])}
+});
+
+test('an unassigned student can retrieve profile choices and save a first academic assignment',async()=>{
+  await pg.query('UPDATE profiles SET program_id=NULL,department_id=NULL WHERE id=$1',[people.student]);
+  try{
+    const options=await call('/profile');assert.equal(options.status,200);assert.equal(options.data.user.program,'');assert.equal(options.data.programs.length,3);
+    const result=await call('/profile','PUT',{name:'student Test',program:'B'});assert.equal(result.status,200);assert.equal(result.data.user.program,'B');assert.equal((await call('/bootstrap')).data.program,'B');
+  }finally{await pg.query('UPDATE profiles SET program_id=$1,department_id=$2 WHERE id=$3',[refs.a,refs.department,people.student])}
+});
+
+test('profile changes reject unknown, empty and inactive programs without changing the stored assignment',async()=>{
+  for(const program of ['',null,'UNKNOWN'])assert.equal((await call('/profile','PUT',{name:'student Test',program})).status,400);
+  await pg.query('UPDATE programs SET is_active=false WHERE id=$1',[refs.b]);
+  try{assert.equal((await call('/profile','PUT',{name:'student Test',program:'B'})).status,400)}
+  finally{await pg.query('UPDATE programs SET is_active=true WHERE id=$1',[refs.b])}
+  assert.equal((await pg.query('SELECT program_id FROM profiles WHERE id=$1',[people.student])).rows[0].program_id,refs.a);
+  assert.equal((await call('/profile','GET',undefined,'anonymous')).status,401);
+});
+
+test('staff and student department heads cannot move their privileged department through their profile',async()=>{
+  for(const actor of ['teacher','organizer','head']){
+    assert.equal((await call('/profile','GET',undefined,actor)).data.canChangeProgram,false);
+    assert.equal((await call('/profile','PUT',{name:actor+' Test',program:'C'},actor)).status,403);
+  }
+  await pg.query('INSERT INTO user_roles(user_id,role_id) VALUES($1,1)',[people.head]);
+  try{
+    assert.equal((await call('/profile','GET',undefined,'head')).data.canChangeProgram,false);
+    assert.equal((await call('/profile','PUT',{name:'head Test',program:'C'},'head')).status,403);
+    assert.equal((await pg.query('SELECT department_id FROM profiles WHERE id=$1',[people.head])).rows[0].department_id,refs.department);
+  }finally{await pg.query('DELETE FROM user_roles WHERE user_id=$1 AND role_id=1',[people.head])}
 });
 
 test('staff academic scope follows assignments and department boundaries',async()=>{
@@ -92,7 +137,7 @@ test('an unassigned student receives an actionable error and cannot choose anoth
   await pg.query('UPDATE profiles SET program_id=NULL,department_id=NULL WHERE id=$1',[people.student]);
   try{
     for(const path of ['/bootstrap','/bootstrap?program=A','/academic/timetable.pdf?program=A']){
-      const result=await call(path);assert.equal(result.status,403);assert.match(result.data.error,/Aucune filière active.*administration/);
+      const result=await call(path);assert.equal(result.status,403);assert.match(result.data.error,/Aucune filière active.*Mon profil/);
     }
   }finally{await pg.query('UPDATE profiles SET program_id=$1,department_id=$2 WHERE id=$3',[refs.a,refs.department,people.student])}
 });

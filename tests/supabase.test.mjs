@@ -185,7 +185,7 @@ test('program targeting, participants and profile updates use existing relationa
   const participants=await call('/events/'+eventId+'/participants','GET',null,organizer.cookie);assert.equal(participants.status,200);assert.equal(participants.data.participants.length,2);assert.ok(participants.data.participants.some(p=>p.email==='student@example.test'));
   assert.equal((await call('/events/'+eventId+'/participants','GET',null,student.cookie)).status,403);
   const other=await login('other-organizer',otherCode);assert.equal((await call('/events/'+eventId,'DELETE',{},other.cookie)).status,403);
-  assert.equal((await call('/profile','PUT',{name:'Étudiant Modifié',program:otherCode},student.cookie)).status,403);
+  const changed=await call('/profile','PUT',{name:'Étudiant Modifié',program:otherCode},student.cookie);assert.equal(changed.status,200);assert.equal(changed.data.user.program,otherCode);
   assert.equal((await call('/profile','PUT',{name:'Étudiant Modifié',program:code},student.cookie)).status,200);
   const me=await call('/auth/me','GET',null,student.cookie);assert.equal(me.data.user.program,code);assert.equal(me.data.user.name,'Étudiant Modifié');
   await call('/profile','PUT',{name:'student Test',program:code},student.cookie);

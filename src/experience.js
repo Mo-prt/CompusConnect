@@ -29,6 +29,26 @@ const tabs=(group,items,selected)=>`<div class="tabs" role="group" aria-label="F
 const getTab=(group,fallback)=>state.tabs[group]||fallback;
 const roleAllowed=role=>role==='teacher'?(hasRole('teacher')||hasRole('department_head')):hasRole(role);
 const basePage=currentPage,baseAction=onAction,baseDepartment=department,baseProfile=profilePage;
+Object.assign(state,{profileData:null,profileActor:null,profileLoading:false,profileError:''});
+async function loadProfile(){
+  const actor=state.user?.id;if(!actor||state.profileLoading)return;
+  state.profileLoading=true;state.profileError='';
+  try{
+    const data=await api('/profile');
+    if(state.user?.id===actor){state.profileData=data;state.profileActor=actor;state.user=data.user}
+  }catch(error){if(state.user?.id===actor){state.profileError=error.message;state.profileActor=actor}}
+  finally{state.profileLoading=false;if(state.page==='profile'&&state.user)render()}
+}
+async function saveProfile(input){
+  const actor=state.user?.id;
+  const result=await api('/profile',{method:'PUT',body:JSON.stringify(input)});
+  if(state.user?.id!==actor)return;
+  state.user=result.user;state.program=result.user.program;state.semester=result.user.semester;
+  state.semesterId='';state.week=0;state.eventProgram='Toutes';state.contentQuery='';state.error=null;
+  state.workspace=emptyCampus();state.workspaceError='';state.academicData=null;state.academicActor=null;
+  state.profileData=null;state.profileActor=null;state.profileError='';
+  await refresh();await loadProfile();toast('Votre profil est enregistré. Les données de votre filière ont été actualisées.');
+}
 let refreshSequence=0,publicRequest=null;
 const publicView=()=>['landing','campus','news','news-detail','events','login','register','help'].includes(state.page);
 function visitorData(data){
@@ -228,9 +248,17 @@ function recommendationsPage(){const data=state.workspace,rows=[...new Map(data.
 function mapPage(){const locations=state.workspace.locations.filter(matchesQuery),selected=locations.find(l=>l.id===state.locationId)||locations[0];return heading('FPK Map','Repérez les salles, amphithéâtres et services du campus.','')+searchBox('Rechercher une salle, un bâtiment, un service…')+`<div class="map-layout"><section class="campus-map" aria-label="Plan schématique du campus"><div class="map-road road-one"></div><div class="map-road road-two"></div><div class="map-garden garden-one"></div><div class="map-garden garden-two"></div><div class="map-caption">FPK · KHOURIBGA<br><small>Plan schématique · positions renseignées par l’équipe</small></div>${locations.filter(l=>l.map_x!=null&&l.map_y!=null&&Number.isFinite(Number(l.map_x))&&Number.isFinite(Number(l.map_y))).map(l=>`<button class="map-marker ${selected?.id===l.id?'selected':''}" style="left:clamp(80px,${Math.max(3,Math.min(90,Number(l.map_x)))}%,calc(100% - 80px));top:${Math.max(7,Math.min(85,Number(l.map_y)))}%" data-action="select-location" data-id="${esc(l.id)}">${icon('pin')}<span>${esc(l.name)}</span></button>`).join('')}${!locations.length?'<div class="map-empty">Les lieux du campus seront affichés ici après leur ajout.</div>':''}</section><aside class="panel map-details">${selected?`<span class="module-icon">${icon('pin')}</span><h2>${esc(selected.name)}</h2><p>${esc(selected.description||'Informations détaillées à venir.')}</p><p>${esc([selected.building,selected.floor_label].filter(Boolean).join(' · '))}</p><span class="tag">${esc({classroom:'Salle',amphitheatre:'Amphithéâtre',lab:'Laboratoire',department:'Département',library:'Bibliothèque',service:'Service',other:'Autre lieu'}[selected.location_type]||selected.location_type)}</span>`:'<h3>Les lieux de votre campus</h3>'}<div class="location-list">${locations.map(l=>action('select-location',esc(l.name)+' '+icon('chevron'),'location-item',`data-id="${esc(l.id)}"`)).join('')}</div></aside></div>`}
 const listingTypes={sale:'Cession',loan:'Prêt',donation:'Don',exchange:'Échange'},transactionLabels={requested:'Demandée',accepted:'Acceptée',rejected:'Refusée',completed:'Terminée',cancelled:'Annulée'};
 function marketplacePage(){const tab=getTab('marketplace','all'),rows=state.workspace.listings.filter(matchesQuery).filter(r=>tab==='mine'?r.seller_id===state.user.id:tab==='all'?true:r.listing_type===tab);return heading('Marketplace étudiant','Achetez, prêtez, donnez ou échangez entre étudiants.',hasRole('student')?action('new-resource',icon('plus')+' Publier une offre','btn','data-kind="listing"'):'')+tabs('marketplace',[['all','Toutes les offres'],['sale','Cessions'],['loan','Prêts'],['donation','Dons'],['exchange','Échanges'],['mine','Mes offres'],['requests','Mes demandes']],tab)+searchBox('Rechercher du matériel, un livre…')+(tab==='requests'?panelList(state.workspace.transactions,r=>`<div class="resource-row"><span class="file-symbol">${icon('briefcase')}</span><div><h3>${esc(state.workspace.listings.find(l=>l.id===r.listing_id)?.title||'Offre')}</h3><p>${r.owner_id===state.user.id?'Demande reçue':'Ma demande'} · ${shortDate(r.requested_at)}</p></div>${badge(transactionLabels[r.status],r.status==='accepted'?'green':'')}<div class="row-actions">${r.status==='requested'&&r.owner_id===state.user.id?action('decide-transaction','Accepter','btn small',`data-id="${esc(r.id)}" data-value="accepted"`)+action('decide-transaction','Refuser','btn secondary small',`data-id="${esc(r.id)}" data-value="rejected"`):r.status==='accepted'&&r.owner_id===state.user.id?action('decide-transaction','Terminer','btn small',`data-id="${esc(r.id)}" data-value="completed"`):''}${['requested','accepted'].includes(r.status)&&r.requester_id===state.user.id?action('decide-transaction','Annuler','text-btn',`data-id="${esc(r.id)}" data-value="cancelled"`):''}</div></div>`,'Aucune demande en cours'):`<div class="module-grid">${rows.map(r=>`<article class="module-card listing-card">${r.image_file_id?`<img class="listing-card-image" src="/api/files/${encodeURIComponent(r.image_file_id)}?inline=1" alt="${esc(r.title)}">`:`<div class="listing-placeholder">${icon('briefcase')}<span>${esc(listingTypes[r.listing_type])}</span></div>`}<div class="module-top">${badge(r.status==='available'?'Disponible':r.status==='reserved'?'Réservée':'Clôturée',r.status==='available'?'green':'')}</div><h3>${esc(r.title)}</h3><p>${esc(r.description?.slice(0,100))}</p><div class="module-bottom"><strong class="listing-price">${r.listing_type==='sale'?Number(r.price).toLocaleString('fr-MA')+' MAD':esc(listingTypes[r.listing_type])}</strong>${rowButton('view-listing',r.id)}</div></article>`).join('')||empty('Aucune offre pour cette sélection','Partagez du matériel ou un livre avec la communauté.','briefcase')}</div>`)}
-profilePage=baseProfile;
+profilePage=function(){
+  if(!state.user)return baseProfile();
+  if(state.profileActor!==state.user.id){
+    if(!state.profileLoading)loadProfile();
+    return heading('Mon profil')+empty('Chargement de votre profil','Préparation de vos informations et des filières disponibles.','user');
+  }
+  if(!state.profileData)return heading('Mon profil')+empty('Profil momentanément indisponible',state.profileError,'user',action('retry-profile','Réessayer','btn secondary'));
+  return baseProfile();
+};
 helpPage=function(){return heading('Aide & confidentialité','Quelques repères pour utiliser votre campus connecté.')+[['Mon compte','Créez votre compte, confirmez votre adresse email et connectez-vous avec votre email et votre mot de passe. '],['Mes accès','Le profil étudiant donne accès aux services du campus. Les espaces enseignants et organisateurs suivent les rôles attribués par l’établissement.'],['Mes données','Vos réclamations et conversations sont privées. Les documents et ressources sont accessibles selon votre filière et les permissions de leur auteur. Ne publiez que les coordonnées que vous souhaitez partager dans une annonce.'],['Événements et échanges','Les inscriptions sont gratuites. Les demandes Marketplace organisent les échanges entre étudiants ; aucun paiement ni livraison n’est proposé sur le site.']].map(([title,text])=>`<section class="help-card panel"><h2>${title}</h2><p>${text}</p></section>`).join('')};
-currentPage=function(){if(state.user&&state.error&&!state.data?.programs.length&&['dashboard','department','modules','schedule'].includes(state.page))return heading(pageTitles[state.page])+empty('Affectation académique à compléter',state.error,'layers',action('retry','Actualiser','btn secondary'));return ({'academic-admin':academicPage,teaching:teachingDashboard,'teaching-modules':teachingModules,'teaching-schedule':teachingSchedule,organizer:organizerWorkspace,announcements:announcementsPage,documents:()=>documentsPage(false),library:()=>documentsPage(true),complaints:complaintsPage,news:newsPage,lost:lostPage,collaboration:collaborationPage,assistant:assistantPage,recommendations:recommendationsPage,map:mapPage,marketplace:marketplacePage}[state.page]||basePage)()};
+currentPage=function(){if(state.user&&state.error&&!state.data?.programs.length&&['dashboard','department','modules','schedule'].includes(state.page))return heading(pageTitles[state.page])+empty('Affectation académique à compléter',state.error,'layers','<a href="#profile" class="btn">Choisir ma filière</a>');return ({'academic-admin':academicPage,teaching:teachingDashboard,'teaching-modules':teachingModules,'teaching-schedule':teachingSchedule,organizer:organizerWorkspace,announcements:announcementsPage,documents:()=>documentsPage(false),library:()=>documentsPage(true),complaints:complaintsPage,news:newsPage,lost:lostPage,collaboration:collaborationPage,assistant:assistantPage,recommendations:recommendationsPage,map:mapPage,marketplace:marketplacePage}[state.page]||basePage)()};
 
 const inputField=(name,label,type='text',required=true,extra='')=>`<label>${label}<input name="${name}" type="${type}" ${required?'required':''} ${extra}></label>`;
 const textField=(name,label,min=10)=>`<label class="span2">${label}<textarea name="${name}" required minlength="${min}" maxlength="6000"></textarea></label>`;
@@ -265,7 +293,7 @@ async function openListing(id){const r=state.workspace.listings.find(x=>x.id===i
 
 authModal=function(){state.page=state.authMode==='register'?'register':'login';location.hash=state.page;closeModal();render()};
 onAction=async function(name,target){const id=target.dataset.id,value=target.dataset.value;
-  switch(name){
+  switch(name){case'retry-profile':await loadProfile();return;
     case'retry-academic':state.academicError='';state.academicData=null;await loadAcademic();return;
     case'edit-academic':academicForm(target.dataset.kind,id);return;
     case'toggle-theme':window.CampusTheme?.toggle();return;
@@ -307,15 +335,16 @@ onAction=async function(name,target){const id=target.dataset.id,value=target.dat
     case'generate-recommendations':target.disabled=true;try{await api('/recommendations',{method:'POST',body:'{}'});await refresh()}finally{target.disabled=false}return;
     case'recommendation-feedback':await api('/recommendations/'+encodeURIComponent(id)+'/feedback',{method:'POST',body:JSON.stringify({is_relevant:value==='true'})});toast('Merci pour votre retour.');return;
     case'shared-file':{const r=state.workspace.resources.find(x=>x.id===id);if(r?.file_id)location.href='/api/files/'+encodeURIComponent(r.file_id);else if(r?.library_resource_id)await onAction('view-library',{dataset:{id:r.library_resource_id}});return}
-    case'logout':await api('/auth/logout',{method:'POST',body:'{}'});state.user=null;state.data=null;state.workspace=emptyCampus();state.chat=[];state.conversationId=null;state.conversations=[];state.activeRole='';closeModal();location.hash='landing';render();await refresh();return;
+    case'logout':await api('/auth/logout',{method:'POST',body:'{}'});state.profileData=null;state.profileActor=null;state.profileError='';state.user=null;state.data=null;state.workspace=emptyCampus();state.chat=[];state.conversationId=null;state.conversations=[];state.activeRole='';closeModal();location.hash='landing';render();await refresh();return;
     default:return baseAction(name,target);
   }
 };
 
 document.addEventListener('submit',async event=>{
-  const form=event.target;if(!['experience-auth','news-filter-form','academic-form','resource-form','complaint-reply','complaint-status','space-message','chat-form','campus-search'].includes(form.id))return;
+  const form=event.target;if(!['experience-auth','profile-form','news-filter-form','academic-form','resource-form','complaint-reply','complaint-status','space-message','chat-form','campus-search'].includes(form.id))return;
   event.preventDefault();event.stopImmediatePropagation();const input=Object.fromEntries(new FormData(form)),submit=form.querySelector('button[type="submit"]'),errorNode=form.querySelector('[id$="error"]');if(submit)submit.disabled=true;if(errorNode)errorNode.innerHTML='';
   try{
+    if(form.id==='profile-form'){await saveProfile(input);return}
     if(form.id==='academic-form'){await saveAcademic(form,input);return}
     if(form.id==='news-filter-form'){
       const group=form.dataset.group;
@@ -330,14 +359,14 @@ document.addEventListener('submit',async event=>{
       if(mode==='reset-password'){
         if(state.recoveryStatus!=='valid')throw new Error('Ouvrez un lien de récupération valide.');
         const result=await api('/auth/password',{method:'POST',body:JSON.stringify({password:input.password,confirmation:input.confirmation})});
-        state.user=null;state.workspace=emptyCampus();state.workspaceError='';state.activeRole='';state.chat=[];state.conversations=[];state.conversationId=null;state.recoveryStatus='unknown';state.recoveryEmail='';state.recoveryNotice='';state.error=null;state.data=visitorData(state.publicData);authNotice=result.message;state.page='login';location.hash='login';render();return;
+        state.profileData=null;state.profileActor=null;state.profileError='';state.user=null;state.workspace=emptyCampus();state.workspaceError='';state.activeRole='';state.chat=[];state.conversations=[];state.conversationId=null;state.recoveryStatus='unknown';state.recoveryEmail='';state.recoveryNotice='';state.error=null;state.data=visitorData(state.publicData);authNotice=result.message;state.page='login';location.hash='login';render();return;
       }
       if(mode==='register'&&!isUniversityEmail(input.email))throw new Error(universityEmailError);
       const credentials={email:input.email?.trim().toLowerCase(),password:input.password};
       if(mode==='register'){credentials.name=input.name;credentials.program=input.program}
       const result=await api(mode==='register'?'/auth/register':'/auth/login',{method:'POST',body:JSON.stringify(credentials)});
       if(result.requiresEmailConfirmation){authNotice=result.message;state.page='login';location.hash='login';render();return}
-      authNotice='';state.workspace=emptyCampus();state.staffProgram='all';state.staffSemester='all';state.user=result.user;state.program=result.user.program;state.semester=result.user.semester;state.semesterId='';state.activeRole='';state.selectedRole=result.user.role;state.page='choose-profile';location.hash='choose-profile';await refresh();return;
+      authNotice='';state.profileData=null;state.profileActor=null;state.profileError='';state.workspace=emptyCampus();state.staffProgram='all';state.staffSemester='all';state.user=result.user;state.program=result.user.program;state.semester=result.user.semester;state.semesterId='';state.activeRole='';state.selectedRole=result.user.role;state.page='choose-profile';location.hash='choose-profile';await refresh();return;
     }
     if(form.id==='resource-form'){
       Object.assign(input,window.CampusText?.values(form)||{});const spec=resourceSpec(form.dataset.kind,form.dataset.parent);const file=form.elements.attachment?.files?.[0];

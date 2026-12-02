@@ -16,7 +16,7 @@ export async function academicPrograms(db,refs,user){
 }
 export async function academicSelection(db,refs,user,code){
   const programs=await academicPrograms(db,refs,user);
-  if(!programs.length&&user.roles.length===1&&user.roles[0]==='student')throw new ApiError('Aucune filière active n’est affectée à votre compte. Contactez l’administration pour compléter votre profil.',403);
+  if(!programs.length&&user.roles.length===1&&user.roles[0]==='student')throw new ApiError('Aucune filière active n’est affectée à votre compte. Choisissez votre filière dans « Mon profil ».',403);
   const program=programs.find(p=>p.id===(code||user?.program))||(!code?programs[0]:null);
   if(!program&&!programs.length&&!code&&user.roles.some(role=>['teacher','department_head','organizer','admin'].includes(role)))return {program:null,programs};
   if(!program)throw new ApiError('Cette filière n’est pas accessible dans votre espace académique.',403);

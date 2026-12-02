@@ -12,7 +12,7 @@
     "esbuild": "^0.28.2"
   },
   "engines": {
-    "node": ">=24"
+    "node": "24.x"
   },
   "dependencies": {
     "pdf-lib": "1.17.1"

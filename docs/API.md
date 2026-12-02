@@ -14,13 +14,14 @@ Préfixe : `/api`. JSON UTF-8 pour les écritures, sauf les uploads binaires. Au
 | `GET /auth/recovery/callback?code=…` | Callback d’email ; échange le code PKCE côté serveur puis redirige vers `/#reset-password`, ou `/?recovery=invalid#forgot-password` si le lien est invalide. |
 | `GET /auth/recovery` | `{valid:boolean}` ; vérifie la preuve de récupération et l’identité Auth. Aucun jeton n’est renvoyé. |
 | `POST /auth/password` | `{password,confirmation}` ; exige une preuve de récupération valide, pas une simple session de connexion. Répond `{ok,sessionsRevoked,message}` puis efface les cookies. |
-| `PUT /profile` | `{name,program}` ; ne permet pas de modifier les rôles. |
+| `GET /profile` | `{user,programs,canChangeProgram}` ; filières actives disponibles pour le profil, même sans affectation académique. Aucun module ou EDT d'une autre filière n'est exposé par cette liste. |
+| `PUT /profile` | `{name,program}` ; l'étudiant peut choisir sa filière active et l'administrateur conserve ce droit. Les affectations du personnel pédagogique restent administrées. Retour `{ok,user}` ; aucun changement de rôle ou de compte tiers. |
 
 La récupération utilise des cookies HttpOnly/Secure signés, avec un usage et une expiration vérifiés côté serveur. La preuve du formulaire dure au plus 10 minutes. Les écritures exigent du JSON et refusent une origine différente de celle de la requête. Les erreurs de format ou de confirmation donnent `400`, une preuve expirée `401`, la limitation d’envoi `429` et une indisponibilité du fournisseur `503`. Une méthode non prise en charge donne `405`.
 
 Après changement du mot de passe, une déconnexion globale Supabase est demandée ; son échec est signalé sans masquer le succès du changement. Les JWT déjà émis peuvent rester valides jusqu’à expiration. Voir [la configuration et la recette de récupération](RECUPERATION_MOT_DE_PASSE.md).
 
-Si un trigger Auth a déjà créé un profil étudiant actif sans filière, l'inscription ou la connexion complète uniquement cette affectation vide depuis le `program_id` conservé à l'inscription. Une filière existante, un département incompatible et les comptes de personnel ne sont pas réaffectés. Le champ `program` envoyé lors de la connexion reste ignoré. Un étudiant sans affectation exploitable reçoit une erreur explicite l'invitant à faire compléter son profil ; la liste publique des filières ne lui donne aucun droit académique.
+Si un trigger Auth a déjà créé un profil étudiant actif sans filière, l'inscription ou la connexion complète uniquement cette affectation vide depuis le `program_id` conservé à l'inscription. Une filière existante, un département incompatible et les comptes de personnel ne sont pas réaffectés par la connexion. Le champ `program` envoyé lors de la connexion reste ignoré. Depuis le 2 décembre 2026, l'étudiant peut aussi enregistrer lui-même une filière active via `PUT /profile` : `program_id` et `department_id` sont mis à jour ensemble dans sa seule ligne. Le formulaire recharge ensuite modules, EDT, semestre et données personnelles. Un étudiant sans affectation est dirigé vers « Mon profil ». Un compte possédant aussi un rôle enseignant ou chef conserve une affectation administrée ; changer de filière ne doit pas déplacer ses droits de personnel.
 
 ## Accès visiteurs sans compte
 

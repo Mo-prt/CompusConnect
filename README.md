@@ -14,7 +14,7 @@ Le **mode sombre** anthracite et or est actif par défaut sur toutes les pages. 
 
 Les espaces **Enseignant / Chef de département** et **Organisateur** ont leurs tableaux de bord et menus. L’enseignant suit ses affectations et publications ; l’organisateur gère ses événements, leurs participants et les actualités. Voir [la configuration des comptes et la recette](docs/ESPACES_PERSONNELS.md). La liste des participants dispose d’un suivi en direct pendant son ouverture.
 
-Le MVP1 comporte désormais une **Gestion pédagogique** dans l’espace enseignant : modification des modules et séances autorisés, coordonnées du département et fiche du chef pour le chef compétent ou l’administrateur. Les changements de salle et d’horaire sont datés et signalés dans l’EDT. Le bouton **Télécharger PDF** produit directement le document de la semaine affichée. Les filières académiques sont contrôlées côté serveur ; un étudiant ne peut ni lire une autre filière ni changer lui-même son affectation dans son profil.
+Le MVP1 comporte désormais une **Gestion pédagogique** dans l’espace enseignant : modification des modules et séances autorisés, coordonnées du département et fiche du chef pour le chef compétent ou l’administrateur. Les changements de salle et d’horaire sont datés et signalés dans l’EDT. Le bouton **Télécharger PDF** produit directement le document de la semaine affichée. Les filières académiques sont contrôlées côté serveur. Depuis **Mon profil**, l'étudiant peut enregistrer une nouvelle filière active : sa filière et son département sont mis à jour dans Supabase, puis les modules, le semestre et l'EDT sont rechargés. Ce formulaire fonctionne aussi pour un compte sans affectation. Les rôles et les affectations du personnel pédagogique restent protégés.
 
 Le formulaire d’événement affiche d’abord le titre, la date, les horaires, le lieu et la description. Les places, la catégorie, le statut, la date de fin et les filières restent disponibles dans **Options avancées**. Les participants sont suivis par un flux **SSE**, avec recherche des changements chaque seconde et reconnexion automatique. Aucune configuration Supabase Realtime ni nouvelle migration SQL n’est nécessaire.
 
@@ -29,6 +29,8 @@ L’accueil conserve le **grand bandeau de présentation avec la photo de la FPK
 Les visiteurs sans compte peuvent consulter **Découvrir la FPK**, les départements et filières, les **actualités publiées avec leurs images**, et les événements. Les brouillons et publications futures restent exclus. L’espace académique, les documents et les services personnels exigent une connexion. Cette extension publique n’exige pas de nouvelle migration SQL. La publication d’actualités fonctionne aussi avec le schéma initial sans colonne de catégorie : les articles sont alors classés « Vie du campus ».
 
 ## Démarrage
+
+Pour héberger le projet sur Vercel avec des mises à jour depuis GitHub, voir [le guide Vercel](docs/VERCEL.md). Le dépôt contient l'entrée Node.js et `vercel.json` ; l'import du dépôt et la connexion du compte Vercel restent nécessaires pour créer le lien public et activer les déploiements.
 
 Node.js 24. Appliquer d’abord le complément SQL, configurer les secrets puis lancer l’application selon [le guide Supabase](docs/SUPABASE.md).
 

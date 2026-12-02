@@ -12,7 +12,7 @@ const user={id:'student-id',name:'Amine Test',role:'student',roles:['student'],p
 const base={program:'SIIA',semester:'S9',semesterId:'semester-id',academicYear:'2026-2027',programs:[{id:'SIIA',uuid:'program-id',departmentId:'dept',name:'Systèmes intelligents',department:'Informatique',semester:'S9',head:'Responsable Test',initials:'RT',email:'department@example.test',office:'B12',hours:'Mardi'}],semesters:[{id:'semester-id',code:'S9',label:'Semestre 9'}],modules:[['DL','Deep Learning','Enseignant',4,'Apprendre les réseaux','DL']],schedule:[],events:[]};
 const articleId='20000000-0000-4000-8000-000000000001';
 const publicFixture={institution:{name:'Faculté Polydisciplinaire de Khouribga',university:'Université Sultan Moulay Slimane',city:'Khouribga, Maroc'},departments:[{code:'INFO',name:'Informatique',description:'Sciences informatiques.'}],programs:[{id:'SIIA',name:'Systèmes intelligents',department:'Informatique',description:'Parcours académique.'}],events:[],newsAvailable:true,news:[{id:articleId,title:'Actualité ouverte aux visiteurs',content:'Texte complet de la publication.\n\nInformations sur la vie du campus.',category:'campus',published_at:'2026-11-16T10:00:00Z',cover_url:'/api/public/news/'+articleId+'/cover'}]};
-async function context({signedIn=true,offline=false,recoveryValid=false,passwordStatus=200,hash='',account=user,workspace=null,eventRows=base.events,publicData=publicFixture,bootstrapReply=null}={}){
+async function context({signedIn=true,offline=false,recoveryValid=false,passwordStatus=200,hash='',account=user,workspace=null,eventRows=base.events,publicData=publicFixture,bootstrapReply=null,profileReply=null,profileSaveReply=null}={}){
   const nodes=new Map(),handlers=[],calls=[];
   const get=id=>{if(!nodes.has(id))nodes.set(id,{innerHTML:'',textContent:'',classList:{add(){},remove(){},toggle(){}},focus(){},setSelectionRange(){}});return nodes.get(id)};
   const root={dataset:{},style:{}};
@@ -24,6 +24,7 @@ async function context({signedIn=true,offline=false,recoveryValid=false,password
     if(url.includes('/public/news/'))return Response.json({news:structuredClone(publicFixture.news[0])});
     if(url.endsWith('/auth/options'))return Response.json({google:false});
     if(url.endsWith('/auth/me'))return Response.json({user:signedIn?account:null});
+    if(url.endsWith('/profile'))return options.method==='PUT'?(profileSaveReply?profileSaveReply(JSON.parse(options.body)):Response.json({ok:true,user:account})):(profileReply?profileReply():Response.json({user:account,programs:publicData.programs,canChangeProgram:account.roles.includes('admin')||account.roles.includes('student')&&!account.roles.some(role=>['teacher','department_head'].includes(role))}));
     if(url.includes('/bootstrap'))return bootstrapReply?bootstrapReply(url):Response.json({...structuredClone(base),events:structuredClone(eventRows),user:signedIn?account:null});
     if(url.endsWith('/campus'))return Response.json({...vm.runInContext('emptyCampus()',ctx),...structuredClone(workspace||{})});
     if(url.endsWith('/auth/recovery'))return Response.json({valid:recoveryValid});
@@ -51,6 +52,36 @@ test('student timetable refresh derives the program from the server instead of a
   assert.ok(requests.length>=2);assert.ok(requests.every(c=>!new URL(c.url,'https://campus.test').searchParams.has('program')));
   assert.equal(vm.runInContext('state.program',ctx),'SIIA');assert.equal(vm.runInContext('state.error',ctx),null);
   assert.match(get('app').innerHTML,/<select id="program-select"[^>]*disabled/);assert.match(get('app').innerHTML,/SIIA · Systèmes intelligents/);assert.doesNotMatch(get('app').innerHTML,/MBF/);
+});
+
+test('an unassigned student can select an active program in their profile and refresh all academic state after saving',async()=>{
+  let saved=false,account={...user,program:'',semester:''},received;
+  const program={id:'MBF',name:'Banque et finance',department:'Économie',semester:'S1'};
+  const publicData={...publicFixture,programs:[...publicFixture.programs,program]};
+  const {ctx,get,calls,handlers}=await context({hash:'#profile',account,publicData,
+    profileReply:()=>Response.json({user:account,programs:publicData.programs,canChangeProgram:true}),
+    profileSaveReply:input=>{received=input;saved=true;account={...user,name:input.name,program:input.program,semester:'S1'};return Response.json({ok:true,user:account})},
+    bootstrapReply:()=>saved?Response.json({...structuredClone(base),user:account,program:'MBF',programs:[program],semester:'S1',semesterId:'mbf-semester',modules:[['FIN','Finance','Professeur',3,'Objectifs','FIN']]}):Response.json({error:'Choisissez votre filière dans Mon profil.'},{status:403})
+  });
+  await new Promise(resolve=>setTimeout(resolve,25));
+  let html=get('app').innerHTML;assert.match(html,/<select name="program" required>/);assert.match(html,/value="SIIA"/);assert.match(html,/value="MBF"/);assert.doesNotMatch(html,/<input type="hidden" name="program"|contactez l’administration/);
+  vm.runInContext("state.week=8;state.semesterId='old-semester';state.academicData={old:true};state.workspace.documents=[{id:'old-document'}]",ctx);
+  const submit=handlers.find(h=>h.name==='submit'&&h.capture===true).fn;
+  const form={id:'profile-form',values:{name:'Amine Modifié',program:'MBF'},querySelector(selector){return selector.includes('error')?get('profile-error'):{disabled:false}}};
+  await submit({target:form,preventDefault(){},stopImmediatePropagation(){}});await new Promise(resolve=>setTimeout(resolve,25));
+  assert.deepEqual(received,{name:'Amine Modifié',program:'MBF'});assert.equal(vm.runInContext('state.user.program',ctx),'MBF');assert.equal(vm.runInContext('state.program',ctx),'MBF');assert.equal(vm.runInContext('state.semesterId',ctx),'mbf-semester');assert.equal(vm.runInContext('state.week',ctx),0);
+  assert.equal(vm.runInContext('state.error',ctx),null);assert.equal(vm.runInContext('state.academicData',ctx),null);assert.equal(vm.runInContext('state.workspace.documents.length',ctx),0);assert.equal(vm.runInContext('state.data.modules[0][1]',ctx),'Finance');
+  html=get('app').innerHTML;assert.match(html,/value="MBF" selected/);assert.doesNotMatch(html,/Aucune filière active/);
+  const write=calls.findIndex(c=>c.url==='/api/profile'&&c.options.method==='PUT');assert.ok(write>=0);assert.ok(calls.slice(write+1).some(c=>c.url.includes('/bootstrap')&&!c.url.includes('old-semester')));
+});
+
+test('a rejected profile change preserves the current program and displays the server error',async()=>{
+  const {ctx,get,handlers,calls}=await context({hash:'#profile',profileSaveReply:()=>Response.json({error:'Sélectionnez une filière active.'},{status:400})});
+  await new Promise(resolve=>setTimeout(resolve,20));const count=calls.filter(c=>c.url.includes('/bootstrap')).length;
+  const submit=handlers.find(h=>h.name==='submit'&&h.capture===true).fn;
+  const form={id:'profile-form',values:{name:'Amine Test',program:'BAD'},querySelector(selector){return selector.includes('error')?get('profile-error'):{disabled:false}}};
+  await submit({target:form,preventDefault(){},stopImmediatePropagation(){}});
+  assert.match(get('profile-error').innerHTML,/Sélectionnez une filière active/);assert.equal(vm.runInContext('state.user.program',ctx),'SIIA');assert.equal(calls.filter(c=>c.url.includes('/bootstrap')).length,count);
 });
 
 test('public, account and academic screens share the theme without rerendering a form or calling the API',async()=>{
