@@ -2,8 +2,8 @@
 
 - **Institution:** Faculté Polydisciplinaire de Khouribga (FPK), Université Sultan Moulay Slimane (USMS)
 - **Academic context:** SIIA, semester 9, academic year 2026–2027
-- **Updated:** 2 December 2026
-- **Code baseline reviewed:** `02d945c`
+- **Updated:** 4 December 2026
+- **Code baseline reviewed:** `069e3e8`, with this revision retaining the Worker hosting path only
 - **Interface language:** French
 
 This document summarizes what CampusConnect does, its users, its current implementation, and the functionality required by the original *Cahier des Charges Fonctionnel et Technique — CampusConnect FPK*. It also records the changes explicitly requested during development.
@@ -332,7 +332,6 @@ flowchart TD
 | --- | --- | --- |
 | Frontend | HTML, CSS, native JavaScript | Implements the portal without a frontend framework; a component framework could help if complexity grows. |
 | Current server | Cloudflare Worker, ES modules | Serves the interface and API with centralized validation and permissions. |
-| Alternative hosting adapter | Vercel Node.js 24 Web Handler | Reuses the application through `api/index.mjs` and `server/vercel.mjs`; deployment/account connection remains separate. |
 | Identity | Supabase Auth | Delegates password handling, email confirmation, session renewal, and recovery to the identity service. |
 | Database | PostgreSQL through Supabase/PostgREST | Fits the relational academic model and transactional registrations/Marketplace operations. |
 | Files | Private Supabase Storage | Supports controlled uploads and downloads. |
@@ -467,16 +466,6 @@ https://campusconnect-fpk-mvp1-2026.beigeraspberry3.chatgpt.site
 
 Its runtime receives the Supabase configuration through hosting secrets. Data persists in Supabase independently of the developer's computer. For this hosting path, saving/pushing GitHub code and publishing a new Site version are separate steps.
 
-### Vercel preparation
-
-The repository contains `vercel.json`, the Node.js Web Handler, routing restoration, and adapter tests. It is prepared to import the original GitHub repository into Vercel and use `main` as the production branch.
-
-**A Vercel public URL and active automatic deployment have not been confirmed.** Access to the hosting account, repository import/linking, runtime secrets, and a successful provider deployment are still required. Configuration files alone do not activate a hosted project.
-
-After a proper Git integration, pushes can trigger Vercel deployments. Confirm provider request-size/execution limits against uploads and SSE before accepting the Vercel setup. Add the final domain's Auth callback URLs in Supabase and test account/recovery flows there.
-
-See [VERCEL.md](https://github.com/Mo-prt/CompusConnect/blob/main/docs/VERCEL.md) for the setup and verification procedure.
-
 ## 17. Acceptance criteria and verification evidence
 
 | Requirement | What must be demonstrated |
@@ -490,9 +479,9 @@ See [VERCEL.md](https://github.com/Mo-prt/CompusConnect/blob/main/docs/VERCEL.md
 | F07 | The final service meets the 50-question, source, relevance, latency, feedback, and recommendation criteria. |
 | F08 | Real campus places can be found visually and a Marketplace listing/request can be completed without duplicate acceptance. |
 
-The latest local verification of the reviewed baseline passed **122 automated tests**. The GitHub Actions workflow is configured to install, test, and build on Ubuntu and Windows. Tests cover SQL functions through PGlite and simulate Auth/PostgREST/Storage and parts of the DOM.
+The latest local verification passed **118 automated tests**. The GitHub Actions workflow is configured to install, test, and build on Ubuntu and Windows. Tests cover SQL functions through PGlite and simulate Auth/PostgREST/Storage and parts of the DOM.
 
-Additional checks have exercised the compiled Worker engine for PDFs, program isolation, SSE changes, and revocation. The Vercel adapter has also been exercised under Node.js with a simulated recovery provider. These checks are not a substitute for a real Vercel deployment, real SMTP delivery, complete browser/device testing, load tests, or professor acceptance.
+Additional checks have exercised the compiled Worker engine for PDFs, program isolation, SSE changes, and revocation. These checks are not a substitute for real SMTP delivery, complete browser/device testing, load tests, or professor acceptance.
 
 ## 18. Remaining work and delivery roadmap
 
@@ -521,7 +510,6 @@ Additional checks have exercised the compiled Worker engine for PDFs, program is
 
 ### Complete operations and project deliverables
 
-- Finish Vercel account connection/import if that remains the chosen deployment target.
 - Validate production redirects, secrets, quotas, logging, and upload/stream limits.
 - Define backups, restoration, and data-retention procedures with the institution.
 - Maintain the backlog, six-sprint tracking, meeting records, Gantt planning, test log, technical documentation, user guide, synthesis report, and final demonstration required by the specification.
@@ -560,6 +548,5 @@ The application does not provide paid event ticketing, banking payments, deliver
 - [Screen/specification mapping and design](https://github.com/Mo-prt/CompusConnect/blob/main/docs/DESIGN_ET_FONCTIONNALITES.md).
 - [MVP1 technical report](https://github.com/Mo-prt/CompusConnect/blob/main/docs/TECHNIQUE_MVP1.md).
 - [Presentation and technical justifications](https://github.com/Mo-prt/CompusConnect/blob/main/docs/PRESENTATION_TRAVAIL_MVP1.md).
-- [Vercel deployment preparation](https://github.com/Mo-prt/CompusConnect/blob/main/docs/VERCEL.md).
 
-Earlier reports describe their dated code snapshots. This overview includes the subsequent 2 December student-profile changes and Vercel preparation. Update it whenever requirements, permissions, deployment state, or service integrations change.
+Earlier reports describe their dated code snapshots. This overview includes the 2 December student-profile changes and the 4 December cleanup that retains the Worker hosting path. Update it whenever requirements, permissions, deployment state, or service integrations change.

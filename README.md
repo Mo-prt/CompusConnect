@@ -34,8 +34,6 @@ Les visiteurs sans compte peuvent consulter **Découvrir la FPK**, les départem
 
 ## Démarrage
 
-Pour héberger le projet sur Vercel avec des mises à jour depuis GitHub, voir [le guide Vercel](docs/VERCEL.md). Le dépôt contient l'entrée Node.js et `vercel.json` ; l'import du dépôt et la connexion du compte Vercel restent nécessaires pour créer le lien public et activer les déploiements.
-
 Node.js 24. Appliquer d’abord le complément SQL, configurer les secrets puis lancer l’application selon [le guide Supabase](docs/SUPABASE.md).
 
 ```powershell

@@ -1,10 +1,10 @@
 # CampusConnect — Fiche technique de passation développeur
 
-- **Date :** 4 décembre 2026 · version documentaire 1.0.
+- **Date :** 4 décembre 2026 · version documentaire 1.1.
 - **Cédant :** Mohammed Maadani — Backend Developer.
 - **Repreneur :** à renseigner lors de la remise.
 - **Établissement :** FPK · Université Sultan Moulay Slimane · SIIA S9, 2026–2027.
-- **Référence contrôlée :** GitHub `b00f85a` ; dernière évolution applicative `02d945c`.
+- **Référence contrôlée :** base GitHub `069e3e8` ; cette révision conserve uniquement l'hébergement Worker et sa procédure de publication.
 - **Objectif :** permettre l'installation, le diagnostic, la maintenance et la poursuite du projet sans dépendre de l'ancien poste de développement.
 
 La fiche distingue le code livré, les services configurés et les validations restantes. Elle ne contient ni clé serveur, ni jeton, ni mot de passe. Les champs de remise restent à compléter avec le repreneur ; les accès n'ont pas été transférés par la création de ce document.
@@ -18,11 +18,10 @@ La fiche distingue le code livré, les services configurés et les validations r
 | Dépôt | `https://github.com/Mo-prt/CompusConnect` ; lecture publique, branche principale `main`. Les droits de contribution doivent être accordés au repreneur. |
 | Site public | `https://campusconnect-fpk-mvp1-2026.beigeraspberry3.chatgpt.site` ; version publiée 6. |
 | Vérification HTTP anonyme | Accueil et `/app.js` : 200 ; `/api/bootstrap` et `/api/profile` : 401. Aucun parcours authentifié réel n'est attesté par ces seuls contrôles. |
-| CI de référence | Exécution GitHub Actions `46916485338`, réussie sur `b00f85a`. Workflow installation, tests et compilation sur Ubuntu/Windows. |
-| Tests applicatifs | Dernière vérification : 122 tests réussis. Ils comprennent des tests fonctionnels et de sécurité. |
+| CI précédente | Exécution GitHub Actions `46916485338`, réussie sur `b00f85a`. Workflow installation, tests et compilation sur Ubuntu/Windows. La vérification locale de cette révision est indiquée ci-dessous. |
+| Tests applicatifs | Dernière vérification locale : 118 tests réussis. Ils comprennent des tests fonctionnels et de sécurité. |
 | MVP1 | Comptes, profils, département, modules, EDT/PDF et événements implémentés ; recette d'équipe à consigner. |
 | Extensions | Services MVP2 présents ; MVP3 partiel, notamment IA et validation des données de carte. |
-| Vercel | Adaptateur et configuration versionnés. Projet publié, URL Vercel et déploiement automatique non confirmés. |
 
 Le produit s'appelle **CampusConnect** ; le dépôt existant est nommé **CompusConnect**. Conserver cette URL dans les commandes.
 
@@ -32,7 +31,6 @@ Le produit s'appelle **CampusConnect** ; le dépôt existant est nommé **Compus
 - Accès au projet Supabase : Auth, SQL Editor, tables, stockage et journaux.
 - **Export autorisé du schéma complet existant**, historique des migrations appliquées et procédure de sauvegarde/restauration.
 - Accès de publication au projet d'hébergement actuel et à son dépôt de source.
-- Accès Vercel si cette migration d'hébergement est retenue.
 - Configuration privée des variables, du SMTP et des domaines Auth autorisés.
 - Comptes de recette préparés : étudiant, enseignant affecté, chef et organisateur.
 
@@ -44,7 +42,7 @@ Transmettre les secrets par le canal de gestion des secrets de l'équipe. Vérif
 
 L'interface utilise **HTML, CSS et JavaScript natif**. Le backend principal est un **Cloudflare Worker JavaScript** qui sert les ressources et l'API de la même origine. Supabase fournit **Auth**, **PostgreSQL/PostgREST** et le stockage privé. Le build utilise **Node.js 24.x et esbuild** ; les PDF utilisent **pdf-lib 1.17.1**.
 
-L'entrée Vercel réutilise cette application avec un Web Handler Node.js. React, Laravel, MySQL et Sanctum ne sont pas des dépendances du code livré.
+React, Laravel, MySQL et Sanctum ne sont pas des dépendances du code livré. La publication utilise le Worker compilé.
 
 ![Architecture de référence du portail et de ses services Supabase.](assets/mvp1/architecture.png)
 
@@ -64,7 +62,6 @@ L'entrée Vercel réutilise cette application avec un Web Handler Node.js. React
 | `worker/campus.mjs`, `participants.mjs`, `time.mjs` | Services complémentaires, SSE et horaires du Maroc. |
 | `worker/timetable-pdf.mjs` | PDF de la semaine sélectionnée. |
 | `scripts/`, `tests/`, `supabase/migrations/` | Compilation, diagnostic, tests et compléments SQL. |
-| `api/index.mjs`, `server/vercel.mjs`, `vercel.json` | Entrée Vercel, restauration des requêtes et configuration. |
 
 ### 2.3 Particularités à respecter
 
@@ -230,9 +227,9 @@ Le workflow `.github/workflows/checks.yml` ajoute une installation propre et ex�
 
 https://github.com/Mo-prt/CompusConnect/actions/runs/46916485338
 
-Les tests utilisent Node Test Runner, `assert`, PGlite et des services Auth/PostgREST/Storage simulés. Les fichiers `academic`, `supabase`, `recovery`, `participants`, `experience`, `build` et `vercel` couvrent les zones critiques.
+Les tests utilisent Node Test Runner, `assert`, PGlite et des services Auth/PostgREST/Storage simulés. Les fichiers `academic`, `supabase`, `recovery`, `participants`, `experience` et `build` couvrent les zones critiques.
 
-Des contrôles externes ont aussi exercé workerd et le Web Handler Node. Leur pérennisation dans le dépôt fait partie du travail restant ; ne pas dépendre de scripts temporaires de l'ancien environnement. Les 122 tests ne constituent pas un pentest ZAP/Burp ni une recette complète sur production.
+Des contrôles externes ont aussi exercé workerd. Leur pérennisation dans le dépôt fait partie du travail restant ; ne pas dépendre de scripts temporaires de l'ancien environnement. Les 118 tests ne constituent pas un pentest ZAP/Burp ni une recette complète sur production.
 
 ### 6.2 Recette courte avec comptes préparés
 
@@ -269,15 +266,7 @@ Obtenir l'accès au projet existant et conserver son `project_id` dans `.openai/
 
 Conserver les variables de production et l'audience du site. Attendre une publication réussie, puis vérifier accueil, scripts, refus anonyme et parcours authentifiés. Consigner commit, version, date et résultats. Les outils ad hoc d'un poste ou d'un dossier temporaire ne remplacent pas une procédure partagée.
 
-### 7.2 Vercel : préparation à finaliser
-
-Importer **le dépôt d'origine** dans le compte Vercel autorisé, utiliser `main` comme branche de production et configurer les secrets. Les fichiers fournis définissent Node 24.x, `npm ci`, `npm run build`, la sortie `public` et une fonction de 60 secondes avec annulation.
-
-L'adaptateur rétablit les chemins grâce au paramètre interne `__campus_path` et conserve requête, cookies, corps, origine, flux et redirections. Ne pas casser ce contrat lors d'une modification des rewrites.
-
-Le frontend et l'API doivent être servis sous la même origine prévue. Vérifier les limites de requête/durée du fournisseur, notamment pour les uploads et SSE, ainsi que les callbacks Supabase du nouveau domaine. Confirmer l'autodéploiement par un push de contrôle et l'URL réellement retournée. Voir `docs/VERCEL.md`.
-
-### 7.3 Retour arrière et exploitation
+### 7.2 Retour arrière et exploitation
 
 Identifier le dernier commit et l'artefact fonctionnels avant une livraison. Republier cette version applicative si nécessaire ; cela ne restaure pas les données modifiées depuis.
 
@@ -291,7 +280,6 @@ Les migrations/restaurations de base suivent une procédure Supabase distincte. 
 | --- | --- |
 | P0 | Obtenir les accès et le schéma complet ; installation autonome et diagnostic explicable. |
 | P0 | Rejouer la recette MVP1 avec les rôles et données de test ; conserver les preuves et anomalies. |
-| P1 | Finaliser Vercel si retenu : compte, import Git, secrets, callbacks, limites, publication et push automatique vérifiés. |
 | P1 | Vérifier les services MVP2 : documents, plaintes/réclamations, actualités, Lost & Found, bibliothèque et collaboration. |
 | P1 | Versionner les vérifications de runtime utiles et documenter une publication reproductible. |
 | P1 | Formaliser sauvegarde, restauration, journaux et revue des permissions. |
@@ -310,7 +298,7 @@ La recommandation actuelle est fondée sur des correspondances de contenu et la 
 - [ ] Installation depuis un clone neuf et première branche de travail réalisées.
 - [ ] Tests/build réussis et recette de comptes/périmètres/PDF/événements consignée.
 - [ ] Procédure de publication et retour arrière comprise.
-- [ ] Blocages IA, Vercel et données de référence attribués avec prochaine action.
+- [ ] Blocages IA et données de référence attribués avec prochaine action.
 - [ ] Documentation, tickets et date de suivi validés par les deux développeurs.
 
 **Date de remise effective :** à compléter. **Observations du repreneur :** à compléter.
@@ -323,6 +311,5 @@ La recommandation actuelle est fondée sur des correspondances de contenu et la 
 - `docs/SUPABASE.md` : base existante, compléments et diagnostic.
 - `docs/ESPACES_PERSONNELS.md` : préparation des comptes du personnel.
 - `docs/RECUPERATION_MOT_DE_PASSE.md` : emails et récupération.
-- `docs/VERCEL.md` : migration d'hébergement et vérifications.
 
 Le cahier des charges FPK et la fiche de mission backend restent les références de besoin. Les rapports antérieurs décrivent leurs propres snapshots ; utiliser les contrats actuels pour les évolutions de profil du 2 décembre.
