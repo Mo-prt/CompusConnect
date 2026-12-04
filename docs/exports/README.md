@@ -1,4 +1,12 @@
-# Documents MVP1
+# Documentation CampusConnect
+
+## Passation développeur — 4 décembre 2026
+
+- [Fiche de passation au format PDF](CampusConnect_Fiche_Passation_Developpeur.pdf)
+- [Fiche de passation Word modifiable](CampusConnect_Fiche_Passation_Developpeur.docx)
+- [Source de la fiche](../PASSATION_DEVELOPPEUR.md)
+
+Cette fiche de 13 pages permet de reprendre le développement et l'exploitation : état livré, accès à remettre, architecture, installation, dépendances du schéma Supabase existant, autorisations, parcours critiques, tests, publication et priorités. Elle décrit le dépôt `b00f85a` et la dernière évolution applicative `02d945c`. La remise effective des accès, la recette et la date de passation restent à compléter. Aucun secret réel n'est inclus.
 
 ## Présentation du travail et justifications — 2 décembre 2026
 
